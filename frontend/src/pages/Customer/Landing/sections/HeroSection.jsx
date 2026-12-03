@@ -41,17 +41,18 @@ export default function HeroSection() {
               Build a Yoga Habit That Actually Sticks — in Just 20 Minutes a Day
             </p>
 
-            <div className="flex flex-col gap-3 lg:gap-4 max-w-[280px] sm:max-w-[320px] mx-auto lg:mx-0">
+            {/* phones: side by side · tablet / desktop: stacked as before */}
+            <div className="flex flex-row sm:flex-col gap-2.5 sm:gap-3 lg:gap-4 max-w-[380px] sm:max-w-[320px] mx-auto lg:mx-0">
               <button
                 onClick={handleStartJourney}
-                className="bg-orange-500 hover:bg-orange-600 text-white text-[14px] sm:text-[16px] lg:text-[17px] font-semibold px-6 sm:px-8 py-3 sm:py-4 rounded-full shadow-[0_8px_24px_rgba(249,115,22,0.28)] transition-all"
+                className="flex-1 sm:flex-none leading-tight bg-orange-500 hover:bg-orange-600 text-white text-[12.5px] sm:text-[16px] lg:text-[17px] font-semibold px-3 sm:px-8 py-3 sm:py-4 rounded-full shadow-[0_8px_24px_rgba(249,115,22,0.28)] transition-all"
               >
                 Start Your Yoga T20 Journey
               </button>
 
               <button
                 onClick={handleConsultDoctor}
-                className="border border-gray-300 hover:border-orange-400 hover:text-orange-500 text-gray-700 text-[14px] sm:text-[16px] lg:text-[17px] font-semibold px-6 sm:px-8 py-3 sm:py-4 rounded-full bg-white transition-all"
+                className="flex-1 sm:flex-none leading-tight border border-gray-300 hover:border-orange-400 hover:text-orange-500 text-gray-700 text-[12.5px] sm:text-[16px] lg:text-[17px] font-semibold px-3 sm:px-8 py-3 sm:py-4 rounded-full bg-white transition-all"
               >
                 Get a Free Consultation
               </button>
@@ -59,7 +60,7 @@ export default function HeroSection() {
           </div>
 
           {/* RIGHT — Yoga pose */}
-          <div className="relative flex items-center justify-center order-1 lg:order-2 min-h-[340px] sm:min-h-[480px] lg:min-h-[620px]">
+          <div className="relative flex items-center justify-center order-1 lg:order-2 min-h-[410px] sm:min-h-[480px] lg:min-h-[620px]">
             {/* Peach Circle */}
             <div
               className="
@@ -67,7 +68,7 @@ export default function HeroSection() {
                 right-[15%] sm:right-[12%] lg:right-[8%]
                 top-[52%]
                 -translate-y-1/2
-                w-[260px] h-[260px]
+                w-[330px] h-[330px]
                 sm:w-[380px] sm:h-[380px]
                 lg:w-[520px] lg:h-[520px]
                 rounded-full
@@ -81,7 +82,7 @@ export default function HeroSection() {
               alt="Yoga warrior pose"
               className="
                 relative z-10
-                w-[360px] sm:w-[540px] lg:w-[860px]
+                w-[470px] max-w-none sm:max-w-full sm:w-[540px] lg:w-[860px]
                 h-auto
                 object-contain
                 translate-x-4 sm:translate-x-6 lg:translate-x-8

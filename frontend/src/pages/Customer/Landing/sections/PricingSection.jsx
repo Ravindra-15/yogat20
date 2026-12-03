@@ -100,7 +100,8 @@ export default function PricingSection() {
           </div>
         ) : (
           // <div className="flex flex-col md:flex-row items-stretch justify-end gap-4 mb-6 sm:mb-8 max-w-[calc(50%+40px)] ml-auto pr-0 sm:pr-2">
-            <div className="flex flex-col md:flex-row items-stretch justify-center gap-5 mb-8 sm:mb-10">
+            // phones / small tablets: one row you swipe left and right · md and up: side by side as before
+            <div className="flex flex-row items-stretch justify-start md:justify-center gap-4 md:gap-5 mb-8 sm:mb-10 overflow-x-auto md:overflow-visible snap-x snap-mandatory -mx-4 px-4 pt-3 pb-3 md:mx-0 md:px-0 md:pt-0 md:pb-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {plans.map((plan, idx) => {
               const isBestseller = plan.isBestseller || idx === 0;
               const monthlyPrice = calcMonthlyPrice(plan);
@@ -108,7 +109,7 @@ export default function PricingSection() {
               return (
                 <div
                   key={plan._id}
-                  className={`relative rounded-[24px] sm:rounded-[28px] border transition-all duration-300 w-full md:w-[300px] lg:w-[330px] px-5 sm:px-6 py-5 flex flex-col ${
+                  className={`relative rounded-[24px] sm:rounded-[28px] border transition-all duration-300 w-[82%] sm:w-[60%] shrink-0 snap-center md:shrink md:w-[300px] lg:w-[330px] px-5 sm:px-6 py-5 flex flex-col ${
                     // className={`relative rounded-[20px] sm:rounded-[24px] border transition-all duration-300 w-full md:w-[230px] lg:w-[260px] px-4 sm:px-5 py-4 flex flex-col ${
                     isBestseller
                       ? "bg-[#0F5A53] border-[#0F5A53] text-white shadow-lg"
