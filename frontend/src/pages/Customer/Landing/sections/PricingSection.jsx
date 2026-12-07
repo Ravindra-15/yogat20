@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 import { useCurrency } from "../../../../hooks/useCurrency";
 import { useNavigate } from "react-router-dom";
-import { Check } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { getSubscriptionRedirect } from "../../../../utils/subscriptionGuard";
-import { getProgramPlans } from "../../../../services/programPlanService";
+import { getProgramPlans, getComparisonTable } from "../../../../services/programPlanService";
 
-const features = [
+// shown until the admin's table loads (and if it can't be loaded)
+const DEFAULT_FEATURES = [
   "Online Yoga",
   "Pranayama",
   "Meditation techniques",
@@ -43,6 +44,18 @@ export default function PricingSection() {
   const navigate = useNavigate();
   const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(true);
+  // 📊 comparison points from the admin: [{ key, label, crossed: [planId] }]
+  const [rows, setRows] = useState(() => DEFAULT_FEATURES.map((label, i) => ({ key: `p${i + 1}`, label, crossed: [] })));
+
+  useEffect(() => {
+    let alive = true;
+    getComparisonTable(PROGRAM_ID)
+      .then((t) => alive && Array.isArray(t?.rows) && t.rows.length && setRows(t.rows))
+      .catch(() => {}); // keep the original list
+    return () => {
+      alive = false;
+    };
+  }, []);
   const { convert } = useCurrency();
 
   useEffect(() => {
@@ -192,73 +205,65 @@ export default function PricingSection() {
           </div>
         )}
 
-        {/* COMPARISON TABLE — with teal accent + blue divider lines */}
-        <p className="lg:hidden text-center text-xs text-gray-500 mb-3 italic">
-          ← Swipe to compare all plans →
-        </p>
-        <div className="overflow-x-auto rounded-[24px] sm:rounded-[28px] border-2 border-[#0F5A53]/15 shadow-sm bg-white">
-          <table className="w-full min-w-[700px] text-xs sm:text-sm">
-            <thead>
-              <tr className="border-b-2 border-[#0F5A53]/20">
-                <th className="text-left px-6 sm:px-10 py-4 sm:py-6 text-gray-400 font-normal w-[50%]" />
-
-                {plans.map((plan, idx) => (
-                  <th
-                    key={plan._id}
-                    className={`px-4 sm:px-6 py-4 sm:py-6 text-center font-bold text-[15px] sm:text-[18px] border-l-2 border-[#0F5A53]/15 ${
-                      idx === 0
-                        ? "text-[#0F5A53] bg-[#EAF7F5]"
-                        : "text-gray-800"
-                    }`}
-                  >
-                    {plan.planName}
-                  </th>
-                ))}
-
-                {plans.length === 0 && (
-                  <>
-                    <th className="px-4 sm:px-6 py-4 sm:py-6 text-center font-bold text-[#0F5A53] bg-[#EAF7F5] text-[15px] sm:text-[18px] border-l-2 border-[#0F5A53]/15">
-                      12 Months
-                    </th>
-                    <th className="px-4 sm:px-6 py-4 sm:py-6 text-center font-bold text-gray-800 text-[15px] sm:text-[18px] border-l-2 border-[#0F5A53]/15">
-                      3 Months
-                    </th>
-                  </>
-                )}
-              </tr>
-            </thead>
-
-            <tbody>
-              {features.map((feature, i) => (
-                <tr
-                  key={feature}
-                  className="border-b border-[#0F5A53]/10 last:border-b-0"
-                >
-                  <td className="px-6 sm:px-10 py-3 sm:py-4 text-gray-900 font-bold">
-                    {feature}
-                  </td>
-
-                  {(plans.length > 0
-                    ? plans
-                    : [{ _id: "fallback1" }, { _id: "fallback2" }]
-                  ).map((plan, idx) => (
-                    <td
-                      key={plan._id}
-                      className={`px-4 sm:px-6 py-3 sm:py-4 text-center border-l-2 border-[#0F5A53]/15 ${
-                        idx === 0 ? "bg-[#EAF7F5]" : ""
-                      }`}
-                    >
-                      <Check
-                        size={16}
-                        className="text-teal-600 mx-auto stroke-[3]"
-                      />
-                    </td>
+        {/* COMPARISON TABLE — points + ✓ / ✗ per plan from the admin.
+            Fits the screen on phones (no sideways swipe), compact columns. */}
+        {(() => {
+          const cols = plans.length > 0 ? plans : [{ _id: "fallback1", planName: "12 Months" }, { _id: "fallback2", planName: "3 Months" }];
+          return (
+            <div className="max-w-3xl mx-auto rounded-[20px] sm:rounded-[28px] border-2 border-[#0F5A53]/15 shadow-sm bg-white overflow-hidden">
+              <table className="w-full table-fixed">
+                <colgroup>
+                  <col className={cols.length > 2 ? "w-[40%]" : "w-[52%] sm:w-[56%]"} />
+                  {cols.map((c) => (
+                    <col key={c._id} />
                   ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                </colgroup>
+                <thead>
+                  <tr className="border-b-2 border-[#0F5A53]/20">
+                    <th className="text-left px-3 sm:px-6 py-3 sm:py-4 text-gray-500 font-semibold text-[12px] sm:text-sm uppercase tracking-wide">
+                      Features
+                    </th>
+                    {cols.map((plan, idx) => (
+                      <th
+                        key={plan._id}
+                        className={`px-1.5 sm:px-4 py-3 sm:py-4 text-center font-bold leading-tight text-[13px] sm:text-[18px] lg:text-[20px] border-l-2 border-[#0F5A53]/15 break-words ${
+                          idx === 0 ? "text-[#0F5A53] bg-[#EAF7F5]" : "text-gray-800"
+                        }`}
+                      >
+                        {plan.planName}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {rows.map((row) => (
+                    <tr key={row.key} className="border-b border-[#0F5A53]/10 last:border-b-0">
+                      <td className="px-3 sm:px-6 py-2.5 sm:py-3.5 text-gray-900 font-semibold text-[13px] sm:text-[16px] lg:text-[17px] leading-snug break-words">
+                        {row.label}
+                      </td>
+                      {cols.map((plan, idx) => {
+                        const included = !(row.crossed || []).includes(String(plan._id));
+                        return (
+                          <td
+                            key={plan._id}
+                            className={`px-1 sm:px-4 py-2.5 sm:py-3.5 text-center border-l-2 border-[#0F5A53]/15 ${idx === 0 ? "bg-[#EAF7F5]" : ""}`}
+                          >
+                            {included ? (
+                              <Check size={18} className="text-teal-600 mx-auto stroke-[3]" aria-label="Included" />
+                            ) : (
+                              <X size={18} className="text-rose-500 mx-auto stroke-[3]" aria-label="Not included" />
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
+        })()}
       </div>
     </section>
   );

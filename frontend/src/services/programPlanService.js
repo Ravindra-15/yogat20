@@ -56,3 +56,12 @@ export const getProgramPlans = async (
 
   return response.data.data.plans || [];
 };
+
+// ============================================
+// 📊 PLAN COMPARISON TABLE (set by the super admin)
+// → { rows: [{ key, label, crossed: [planId] }] } — a plan not in `crossed` gets ✓
+// ============================================
+export const getComparisonTable = async (programId) => {
+  const response = await publicApi.get(`/comparison-table/${programId}`);
+  return response.data.data;
+};

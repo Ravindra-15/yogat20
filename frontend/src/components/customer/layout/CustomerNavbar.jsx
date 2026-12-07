@@ -18,10 +18,10 @@ import { useFirstProfileNudge } from "../../../hooks/useProfileGate";
 // ============================================
 // 🔗 NAV LINK CONFIGS
 // ============================================
+// 🩺 no Book Doctor before login (Yoga T20) — it appears once logged in
 const PUBLIC_LINKS = [
   { to: "/home", label: "Home" },
   { to: "/home#programs", label: "Our Programs" },
-  { to: "/book-doctor", label: "Book Doctor" },
 ];
 
 const PRIVATE_LINKS = [
@@ -178,7 +178,11 @@ const CustomerNavbar = () => {
 
   // base links by auth state
   const baseLinks =
-    isLoggedIn && profileCompleted ? PRIVATE_LINKS : PUBLIC_LINKS;
+    isLoggedIn && profileCompleted
+      ? PRIVATE_LINKS
+      : isLoggedIn
+        ? [...PUBLIC_LINKS, { to: "/book-doctor", label: "Book Doctor" }] // logged in, profile not finished
+        : PUBLIC_LINKS;
 
   // subscribed users get an extra "Add Progress" link
   const links = isSubscribed
