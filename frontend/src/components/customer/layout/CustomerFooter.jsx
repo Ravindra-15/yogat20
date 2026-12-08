@@ -6,7 +6,7 @@
 import React from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import useLegalContent from "../../../hooks/useLegalContent";
-import { useAuth } from "../../../context/AuthContext";
+import useYogaBookingWindow from "../../../hooks/useYogaBookingWindow";
 import { LegalNotices } from "../legal/LegalText";
 
 // ============================================
@@ -148,8 +148,8 @@ const FooterLink = ({ link }) => {
 // ============================================
 const CustomerFooter = () => {
   const legal = useLegalContent();
-  // 🩺 "Find A Doctor" only for logged-in customers (Yoga T20)
-  const { token } = useAuth() || {};
+  // 🩺 "Find A Doctor" only for members with a paid Yoga T20 plan
+  const { hasPlan } = useYogaBookingWindow();
   return (
     <footer className="bg-white border-t border-gray-100">
       <div className="max-w-[1500px] mx-auto px-5 sm:px-8 lg:px-12 py-10 sm:py-8">
@@ -218,7 +218,7 @@ const CustomerFooter = () => {
 
               {/* Resources */}
               <ul className="space-y-3">
-                {RESOURCE_LINKS.filter((link) => token || link.to !== "/book-doctor").map((link) => (
+                {RESOURCE_LINKS.filter((link) => hasPlan || link.to !== "/book-doctor").map((link) => (
                   <li key={link.label}>
                     <FooterLink link={link} />
                   </li>

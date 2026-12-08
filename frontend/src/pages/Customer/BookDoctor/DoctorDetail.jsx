@@ -14,6 +14,8 @@ import CustomerFooter from "../../../components/customer/layout/CustomerFooter";
 
 import DoctorDetailHeader from "./components/DoctorDetailHeader";
 import DateCalendar from "./components/DateCalendar";
+import FreeConsultBanner from "../../../components/customer/FreeConsultBanner";
+import useYogaBookingWindow, { isoDay } from "../../../hooks/useYogaBookingWindow";
 import TimeSlotGrid from "./components/TimeSlotGrid";
 import DoctorTestimonials from "./components/DoctorTestimonials";
 
@@ -45,7 +47,11 @@ const DoctorDetail = () => {
   const [doctorError, setDoctorError] = useState(null);
   const [ratingSummary, setRatingSummary] = useState(null);
 
- const [selectedDate, setSelectedDate] = useState(todayIso());
+  // 🧘 Yoga T20: appointments from 1 month after the plan starts to its end
+  const { data: bookingWindow } = useYogaBookingWindow();
+  const minIso = isoDay(bookingWindow?.opensAt);
+  const maxIso = isoDay(bookingWindow?.closesAt);
+  const [selectedDate, setSelectedDate] = useState(() => (minIso && todayIso() < minIso ? minIso : todayIso()));
   const [selectedTime, setSelectedTime] = useState("");
 
   // ⛔ conflict modal — user already has an appointment at the picked time
@@ -266,6 +272,9 @@ const DoctorDetail = () => {
                 themeColor={THEME_COLOR}
               />
 
+              {/* 🎁 Which free consultation this booking uses */}
+              <FreeConsultBanner compact />
+
               {/* ============================================ */}
               {/* 📅 SLOT PICKER CARD                            */}
               {/* ============================================ */}
@@ -285,6 +294,8 @@ const DoctorDetail = () => {
                     <DateCalendar
                       selectedDate={selectedDate}
                       onSelect={setSelectedDate}
+                      minIso={minIso}
+                      maxIso={maxIso}
                     />
                   </div>
 

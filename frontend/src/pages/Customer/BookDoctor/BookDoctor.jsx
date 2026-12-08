@@ -156,6 +156,7 @@ import {
   uploadProfilePhoto,
   buildUserPhotoUrl,
 } from "../../../services/customerProfileService";
+import FreeConsultBanner from "../../../components/customer/FreeConsultBanner";
 
 const BookDoctor = () => {
   const navigate = useNavigate();
@@ -264,6 +265,9 @@ useEffect(() => {
               onSpecialtyChange={setSpecialty}
             />
           </div>
+
+          {/* 🎁 Which free consultation this booking uses (Yoga T20) */}
+          <FreeConsultBanner />
 
           {/* 🩺 Doctor list */}
           <DoctorList
