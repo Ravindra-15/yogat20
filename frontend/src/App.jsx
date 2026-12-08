@@ -26,7 +26,7 @@ import ForgotPassword from "./pages/Customer/ForgotPassword/ForgotPassword";
 import ResetOtp from "./pages/Customer/ForgotPassword/ResetOtp";
 import ResetPassword from "./pages/Customer/ForgotPassword/ResetPassword";
 import ProtectedRoute from "./components/common/ProtectedRoute";
-import LoginFirstRoute from "./components/common/LoginFirstRoute";
+import PlanHolderRoute from "./components/common/PlanHolderRoute";
 import BookDoctor from "./pages/Customer/BookDoctor/BookDoctor";
 
 import DoctorDetail from "./pages/Customer/BookDoctor/DoctorDetail";
@@ -141,15 +141,15 @@ function App() {
         />
         <Route path="/home" element={<LandingPage />} />
 
-        {/* 🩺 Book Doctor is for logged-in customers only (Yoga T20) */}
-        <Route path="/book-doctor" element={<LoginFirstRoute><BookDoctor /></LoginFirstRoute>} />
-        <Route path="/book-doctor/:id" element={<LoginFirstRoute><DoctorDetail /></LoginFirstRoute>} />
+        {/* 🩺 Book Doctor: logged-in members with a paid Yoga T20 plan only */}
+        <Route path="/book-doctor" element={<PlanHolderRoute><BookDoctor /></PlanHolderRoute>} />
+        <Route path="/book-doctor/:id" element={<PlanHolderRoute><DoctorDetail /></PlanHolderRoute>} />
         <Route
           path="/checkout"
           element={
-            <ProtectedRoute>
+            <PlanHolderRoute>
               <Checkout />
-            </ProtectedRoute>
+            </PlanHolderRoute>
           }
         />
         <Route

@@ -35,7 +35,7 @@ import {
 } from "../../../utils/customerAuthHelper";
 
 import { fetchMyProfile } from "../../../services/customerProfileService";
-import { fetchMyFreeConsultCards } from "../../../services/customerFreeConsultService";
+import { loadYogaBookingWindow, cardForSlot, clearYogaBookingWindow, fmtDay } from "../../../hooks/useYogaBookingWindow";
 import useMyBodyProfile from "../../../hooks/useMyBodyProfile";
 import { BodyProfileCheckoutRow } from "../../../components/customer/BodyProfile/BodyProfileProgress";
 import useMedicalReports from "../../../hooks/useMedicalReports";
@@ -68,6 +68,8 @@ const Checkout = () => {
 
   const [freeCredits, setFreeCredits] = useState(0);
   const [planConsults, setPlanConsults] = useState(0); // plan free consultations
+  const [consultCard, setConsultCard] = useState(null); // 🧘 which one this booking uses
+  const [consultTotal, setConsultTotal] = useState(0);
 
   // booking is free if user has either a plan consult OR a cancel credit
   // (backend consumes planFreeConsults first, then freeAppointmentCredits)
@@ -214,14 +216,18 @@ const Checkout = () => {
 
         // 🎁 Check free credits: cancel credits (Map) + plan consult CARDS (new system)
         try {
-          const [profile, cardData] = await Promise.all([
+          const tok = localStorage.getItem("token") || sessionStorage.getItem("token");
+          const [profile, windowData] = await Promise.all([
             fetchMyProfile(),
-            fetchMyFreeConsultCards(PLATFORM).catch(() => null),
+            loadYogaBookingWindow(tok, true).catch(() => null),
           ]);
           if (isMountedRef.current) {
             setFreeCredits(profile?.freeAppointmentCredits || 0);
-            // a bookable card right now = this booking is a free plan consult
-            setPlanConsults(cardData?.bookableCount || 0);
+            // 🧘 the free consultation valid for THIS appointment date (earliest-expiring)
+            const card = windowData ? cardForSlot(windowData, parsed.scheduledAt) : null;
+            setConsultCard(card);
+            setConsultTotal(windowData?.freeConsults?.total || 0);
+            setPlanConsults(card ? windowData.freeConsults.remaining || 1 : 0);
           }
         } catch (err) {
           // soft fail — payment flow still works
@@ -289,6 +295,7 @@ const Checkout = () => {
         sessionStorage.removeItem("bookingProblem");
         clearBookingCase();
         toast.success("Appointment confirmed!");
+        clearYogaBookingWindow(); // the free consultation count changed
         navigate(`/booking/confirmation/${booked.appointment._id}`, { replace: true });
         return;
       }
@@ -458,13 +465,14 @@ const Checkout = () => {
                     {usingPlanConsult ? (
                       <>
                         <p className="text-sm font-bold text-emerald-800">
-                          Free Consultation — Subscription Benefit
+                          {consultCard
+                            ? `Free Consultation ${consultCard.cardIndex}${consultTotal ? ` of ${consultTotal}` : ""} — Plan Benefit`
+                            : "Free Consultation — Subscription Benefit"}
                         </p>
                         <p className="text-xs text-emerald-700 mt-0.5">
-                          This consultation is <strong>free</strong> with your
-                          plan. You have <strong>{planConsults}</strong> free
-                          consultation{planConsults > 1 ? "s" : ""} left — no
-                          payment needed.
+                          This consultation is <strong>free</strong> with your plan
+                          {consultCard ? ` (valid for appointments until ${fmtDay(consultCard.validUntil)})` : ""}. You have{" "}
+                          <strong>{planConsults}</strong> free consultation{planConsults > 1 ? "s" : ""} left — no payment needed.
                         </p>
                       </>
                     ) : (

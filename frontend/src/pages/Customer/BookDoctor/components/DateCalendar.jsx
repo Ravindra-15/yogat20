@@ -49,9 +49,14 @@ const daysInMonth = (year, monthIdx) => new Date(Date.UTC(year, monthIdx + 1, 0)
 // ============================================
 // 📋 COMPONENT
 // ============================================
-const DateCalendar = ({ selectedDate, onSelect }) => {
-  const today = todayUtc();
-  const maxDate = addDaysUtc(today, MAX_DAYS_AHEAD);
+// minIso / maxIso (optional, "YYYY-MM-DD"): the only dates that can be picked
+const DateCalendar = ({ selectedDate, onSelect, minIso = "", maxIso = "" }) => {
+  const realToday = todayUtc();
+  const minDate = minIso ? new Date(`${minIso}T00:00:00Z`) : null;
+  const today = minDate && minDate > realToday ? minDate : realToday; // earliest pickable day
+  const capDate = addDaysUtc(realToday, MAX_DAYS_AHEAD);
+  const maxLimit = maxIso ? new Date(`${maxIso}T00:00:00Z`) : null;
+  const maxDate = maxLimit && maxLimit < capDate ? maxLimit : capDate;
 
   // 🔢 Visible month state (year + monthIdx)
   const [view, setView] = useState(() => ({

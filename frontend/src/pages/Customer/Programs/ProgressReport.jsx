@@ -88,9 +88,9 @@ const PeriodBody = ({ days, habitStats, chart }) => (
   </div>
 );
 
-export default function ProgressReport() {
-  const { id } = useParams();
-  const navigate = useNavigate();
+// 📊 The report itself (cards + schedule). Used by the full page below and
+// inline on the program dashboard ("View Past Logs"). refreshKey reloads it.
+export function ProgressReportBody({ id, refreshKey = 0 }) {
 
   const [habits, setHabits] = useState([]);
   const [months, setMonths] = useState([]);
@@ -135,7 +135,7 @@ export default function ProgressReport() {
 
   useEffect(() => {
     loadReport();
-  }, [loadReport]);
+  }, [loadReport, refreshKey]);
 
   // 📊 Same chart settings for every month / week box
   const chart = { habits, tab: chartTab, onTab: setChartTab, accent: CHART_ACCENT };
@@ -173,29 +173,7 @@ export default function ProgressReport() {
   }, [openPeriod, openWeek, months, periodType, habits]);
 
   return (
-    <div className="min-h-screen bg-[#F6F8FC] flex flex-col">
-      <CustomerNavbar />
-
-      <main className="flex-1">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-
-          {/* 🔙 Header */}
-          <div className="flex items-center gap-3 mb-1">
-            <button
-              onClick={() => navigate(`/programs/${id}/add-progress`)}
-              className="text-[#6B7280] hover:text-[#5B4FF7] transition-colors"
-              aria-label="Back"
-            >
-              <ArrowLeft size={20} />
-            </button>
-            <h1 className="text-2xl sm:text-3xl font-bold text-[#1F2937]">
-              Your Progress Report
-            </h1>
-          </div>
-          <p className="text-[#9CA3AF] text-sm mb-6 sm:ml-9">
-            Track your consistency over time.
-          </p>
-
+    <>
           {loading ? (
             <div className="bg-white rounded-[24px] border border-[#E7EAF3] py-16 text-center">
               <p className="text-sm text-[#9CA3AF]">Loading your report...</p>
@@ -326,6 +304,39 @@ export default function ProgressReport() {
               </div>
             </>
           )}
+    </>
+  );
+}
+
+export default function ProgressReport() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+
+  return (
+    <div className="min-h-screen bg-[#F6F8FC] flex flex-col">
+      <CustomerNavbar />
+
+      <main className="flex-1">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+          {/* 🔙 Header */}
+          <div className="flex items-center gap-3 mb-1">
+            <button
+              onClick={() => navigate(`/programs/${id}/add-progress`)}
+              className="text-[#6B7280] hover:text-[#5B4FF7] transition-colors"
+              aria-label="Back"
+            >
+              <ArrowLeft size={20} />
+            </button>
+            <h1 className="text-2xl sm:text-3xl font-bold text-[#1F2937]">
+              Your Progress Report
+            </h1>
+          </div>
+          <p className="text-[#9CA3AF] text-sm mb-6 sm:ml-9">
+            Track your consistency over time.
+          </p>
+
+          <ProgressReportBody id={id} />
         </div>
       </main>
 

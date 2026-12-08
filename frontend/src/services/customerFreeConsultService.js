@@ -24,3 +24,9 @@ export const fetchMyFreeConsultCards = async (programId) => {
   });
   return response.data.data; // { cards, bookableCount, total }
 };
+// 🧘 Yoga T20 booking window: paid plan? which dates? which free consultation is next?
+// → { hasPlan, opensAt, closesAt, freeConsults: { total, remaining, next, cards } }
+export const fetchYogaBookingWindow = async () => {
+  const response = await authApi.get("/customer/free-consults/booking-window");
+  return response.data.data;
+};

@@ -10,6 +10,7 @@ import toast from "react-hot-toast";
 
 import AuthContext from "../../../context/AuthContext";
 import MobileBottomNav from "./MobileBottomNav";
+import useYogaBookingWindow from "../../../hooks/useYogaBookingWindow";
 import { hasActiveProgramSubscription } from "../../../utils/subscriptionCheck";
 import { PROGRAM_ID } from "../../../utils/programConfig";
 import { fetchMyNotifications } from "../../../services/customerNotificationService";
@@ -176,13 +177,17 @@ const CustomerNavbar = () => {
 
   const drawerRef = useRef(null);
 
+  // 🩺 Book Doctor only for members with a paid Yoga T20 plan
+  const { hasPlan } = useYogaBookingWindow();
+
   // base links by auth state
-  const baseLinks =
+  const baseLinks = (
     isLoggedIn && profileCompleted
       ? PRIVATE_LINKS
       : isLoggedIn
         ? [...PUBLIC_LINKS, { to: "/book-doctor", label: "Book Doctor" }] // logged in, profile not finished
-        : PUBLIC_LINKS;
+        : PUBLIC_LINKS
+  ).filter((l) => l.to !== "/book-doctor" || hasPlan);
 
   // subscribed users get an extra "Add Progress" link
   const links = isSubscribed
