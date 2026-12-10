@@ -46,12 +46,14 @@ export default function PricingSection() {
   const [loading, setLoading] = useState(true);
   // 📊 comparison points from the admin: [{ key, label, crossed: [planId] }]
   const [rows, setRows] = useState(() => DEFAULT_FEATURES.map((label, i) => ({ key: `p${i + 1}`, label, crossed: [] })));
+  const [rowsReady, setRowsReady] = useState(false); // table waits for its points (no flash of the original list)
 
   useEffect(() => {
     let alive = true;
     getComparisonTable(PROGRAM_ID)
       .then((t) => alive && Array.isArray(t?.rows) && t.rows.length && setRows(t.rows))
-      .catch(() => {}); // keep the original list
+      .catch(() => {}) // keep the original list
+      .finally(() => alive && setRowsReady(true));
     return () => {
       alive = false;
     };
@@ -106,8 +108,8 @@ export default function PricingSection() {
             <p className="text-sm text-gray-400 py-10">Loading plans...</p>
           </div>
         ) : plans.length === 0 ? (
-          <div className="flex justify-center mb-4">
-            <p className="text-sm text-gray-400 py-10">
+          <div className="flex justify-center">
+            <p className="text-sm text-gray-400 py-4">
               No plans available right now. Please check back soon.
             </p>
           </div>
@@ -206,11 +208,12 @@ export default function PricingSection() {
         )}
 
         {/* COMPARISON TABLE — points + ✓ / ✗ per plan from the admin.
-            Fits the screen on phones (no sideways swipe), compact columns. */}
-        {(() => {
-          const cols = plans.length > 0 ? plans : [{ _id: "fallback1", planName: "12 Months" }, { _id: "fallback2", planName: "3 Months" }];
+            One column per plan shown above (admin's "show on website" plans);
+            no plans shown → no table. Fits the screen on phones, compact columns. */}
+        {!loading && rowsReady && plans.length > 0 && (() => {
+          const cols = plans;
           return (
-            <div className="max-w-3xl mx-auto rounded-[20px] sm:rounded-[28px] border-2 border-[#0F5A53]/15 shadow-sm bg-white overflow-hidden">
+            <div className={`${cols.length === 1 ? "max-w-xl" : "max-w-3xl"} mx-auto rounded-[20px] sm:rounded-[28px] border-2 border-[#0F5A53]/15 shadow-sm bg-white overflow-hidden`}>
               <table className="w-full table-fixed">
                 <colgroup>
                   <col className={cols.length > 2 ? "w-[40%]" : "w-[52%] sm:w-[56%]"} />
