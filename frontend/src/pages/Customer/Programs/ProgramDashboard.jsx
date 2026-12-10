@@ -750,19 +750,19 @@ export default function ProgramDashboard() {
                     className="w-20 h-20 object-contain shrink-0"
                   />
                 </button>
-                <div className="mt-5 flex flex-wrap items-center gap-3">
+                <div className="mt-5 flex items-center gap-2 sm:gap-3">
                   <button
                     onClick={() => togglePanel("add")}
-                    className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-6 py-2.5 rounded-full shadow-[0_8px_20px_rgba(91,79,247,0.22)] transition-all duration-200"
+                    className="flex flex-1 sm:flex-none min-w-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap bg-orange-500 hover:bg-orange-600 text-white text-[13px] sm:text-sm font-semibold px-3 sm:px-6 py-2.5 rounded-full shadow-[0_8px_20px_rgba(91,79,247,0.22)] transition-all duration-200"
                   >
-                    {showProgress ? <ChevronUp size={15} /> : <Plus size={15} />}
+                    {showProgress ? <ChevronUp size={15} className="shrink-0 max-[379px]:hidden" /> : <Plus size={15} className="shrink-0 max-[379px]:hidden" />}
                     {showProgress ? "Hide Progress" : "Add Progress"}
                   </button>
                   <button
                     onClick={() => togglePanel("report")}
-                    className="flex items-center gap-2 bg-white border-2 border-orange-500 text-orange-600 hover:bg-orange-50 text-sm font-semibold px-6 py-2 rounded-full transition-all duration-200"
+                    className="flex flex-1 sm:flex-none min-w-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap bg-white border-2 border-orange-500 text-orange-600 hover:bg-orange-50 text-[13px] sm:text-sm font-semibold px-3 sm:px-6 py-2 rounded-full transition-all duration-200"
                   >
-                    {showReport ? <ChevronUp size={15} /> : <HistoryIcon size={15} />}
+                    {showReport ? <ChevronUp size={15} className="shrink-0 max-[379px]:hidden" /> : <HistoryIcon size={15} className="shrink-0 max-[379px]:hidden" />}
                     {showReport ? "Hide Past Logs" : "View Past Logs"}
                   </button>
                 </div>
