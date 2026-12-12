@@ -12,6 +12,7 @@ import {
   Clock,
   ListChecks,
   Activity,
+  Video,
 } from "lucide-react";
 
 import { PROGRAM_ID } from "../../../../utils/programConfig";
@@ -77,6 +78,11 @@ const typeMeta = {
     icon: Activity,
     bg: "bg-purple-50",
     color: "text-purple-500",
+  },
+  meeting_link: {
+    icon: Video,
+    bg: "bg-indigo-50",
+    color: "text-indigo-500",
   },
   general: {
     icon: Bell,

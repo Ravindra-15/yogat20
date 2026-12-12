@@ -5,7 +5,7 @@
  * Three states: empty link, link saved (Sent to Patient pill), link sent (Join button).
  */
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Link as LinkIcon,
   Clock,
@@ -93,8 +93,24 @@ const AppointmentCard = ({ appointment, onUpdated }) => {
   const status = appointment.status;
 
   const canCancel = ["pending", "confirmed"].includes(status);
+  // ⏰ The link now goes out right at booking, so "Mark Complete" opens only
+  // 5 min after the start (same rule as the backend). The timer shows it
+  // even if the page was left open; > ~24 days away it waits for a reload.
+  const completeOpensMs = new Date(appointment.scheduledAt).getTime() + 5 * 60 * 1000;
+  const [completeOpenFor, setCompleteOpenFor] = useState(() =>
+    Date.now() >= completeOpensMs ? completeOpensMs : null
+  );
+  useEffect(() => {
+    const msLeft = completeOpensMs - Date.now();
+    if (msLeft > 2147483647) return;
+    const timer = setTimeout(() => setCompleteOpenFor(completeOpensMs), Math.max(msLeft, 0));
+    return () => clearTimeout(timer);
+  }, [completeOpensMs]);
+
   const canMarkComplete =
-    ["pending", "confirmed"].includes(status) && !!meetingLinkSentAt;
+    ["pending", "confirmed"].includes(status) &&
+    !!meetingLinkSentAt &&
+    completeOpenFor === completeOpensMs;
 
   // 🚫 No Show — patient didn't join; allowed 15 min after the start time
   const [noShowConfirm, setNoShowConfirm] = useState(false);
