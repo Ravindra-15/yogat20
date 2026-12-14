@@ -50,7 +50,7 @@ export default function ProgramCheckout() {
   const { id } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const { requireCompleteProfile, profileGateModal } = useProfileGate();
+  const { requireCompleteProfile, askForWhatsApp, profileGateModal } = useProfileGate();
   const { convert, currency } = useCurrency();
 
   // From the plan-selection page, or (after coming back from PayPal) from
@@ -171,6 +171,12 @@ export default function ProgramCheckout() {
 
       // 👤 phone + location needed before a plan — ask first if missing
       if (!(await requireCompleteProfile(`/programs/${id}/checkout`))) return;
+
+      // 💬 WhatsApp number for plan updates — asked until given; Skip never blocks
+      setLoading(false);
+      await askForWhatsApp();
+      if (!mountedRef.current) return;
+      setLoading(true);
 
       const origin = window.location.origin;
       const result = await createProgramPaypalOrder({
