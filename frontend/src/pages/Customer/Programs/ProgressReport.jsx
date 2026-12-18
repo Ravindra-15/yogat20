@@ -27,7 +27,7 @@ import toast from "react-hot-toast";
 import CustomerNavbar from "../../../components/customer/layout/CustomerNavbar";
 import CustomerFooter from "../../../components/customer/layout/CustomerFooter";
 import { getProgressReport } from "../../../services/habitProgressService";
-import DayBarChart from "./components/DayBarChart";
+import ProgressPeriodView from "./components/ProgressPeriodView";
 
 // 🎨 Program theme colour for the chart (tabs, selected day, today)
 const CHART_ACCENT = "#F97316";
@@ -75,9 +75,10 @@ const HabitStatsGrid = ({ stats, size = "md" }) => (
 
 // 📊 Day bar chart + "Period Metrics" section — shared by a month period
 // and a week period, they're the same shape.
-const PeriodBody = ({ days, habitStats, chart }) => (
+// Weekly = 7-day pages; Monthly = the whole month in one chart + table
+const PeriodBody = ({ days, monthDays, habitStats, chart }) => (
   <div className="px-4 sm:px-5 pb-5">
-    <DayBarChart days={days} {...chart} />
+    <ProgressPeriodView days={days} monthDays={monthDays} {...chart} />
 
     <div className="flex items-center gap-1.5 mb-3">
       <p className="text-xs font-bold text-[#374151]">Period Metrics</p>
@@ -100,6 +101,7 @@ export function ProgressReportBody({ id, refreshKey = 0 }) {
   const [openWeek, setOpenWeek] = useState(null); // open weekNumber, week-type only
   const [showAll, setShowAll] = useState(false);
   const [chartTab, setChartTab] = useState("overall"); // shared by every period's chart
+  const [chartView, setChartView] = useState("month"); // "week" | "month" — shared too
 
   // 📥 Load the progress report
   const loadReport = useCallback(async () => {
@@ -138,7 +140,7 @@ export function ProgressReportBody({ id, refreshKey = 0 }) {
   }, [loadReport, refreshKey]);
 
   // 📊 Same chart settings for every month / week box
-  const chart = { habits, tab: chartTab, onTab: setChartTab, accent: CHART_ACCENT };
+  const chart = { habits, tab: chartTab, onTab: setChartTab, accent: CHART_ACCENT, view: chartView, onView: setChartView };
 
   // 🔀 Expand / collapse the top-level accordion item
   const togglePeriod = (monthNumber, group) => {
@@ -238,7 +240,7 @@ export function ProgressReportBody({ id, refreshKey = 0 }) {
                           </button>
 
                           {isOpen && periodType === "month" && (
-                            <PeriodBody days={group.days} habitStats={group.habitStats} chart={chart} />
+                            <PeriodBody days={group.days} monthDays={group.days} habitStats={group.habitStats} chart={chart} />
                           )}
 
                           {isOpen && periodType === "week" && (
@@ -271,7 +273,12 @@ export function ProgressReportBody({ id, refreshKey = 0 }) {
                                     </button>
                                     {isWeekOpen && (
                                       <div className="bg-white">
-                                        <PeriodBody days={week.days} habitStats={week.habitStats} chart={chart} />
+                                        <PeriodBody
+                                          days={week.days}
+                                          monthDays={group.weeks.flatMap((w) => w.days || [])}
+                                          habitStats={week.habitStats}
+                                          chart={chart}
+                                        />
                                       </div>
                                     )}
                                   </div>

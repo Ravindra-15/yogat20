@@ -1,9 +1,8 @@
-// Yoga T20 — "Free 14-Day Trial" CTA banner
+// Yoga T20 — "Free N-Day Trial" CTA banner (N = admin's trial length)
 import { Sparkles, Check } from "lucide-react";
 
-const PERKS = ["No payment required", "Full dashboard access", "14 days, no strings"];
-
-export default function FreeTrialCTASection({ onStartTrial }) {
+export default function FreeTrialCTASection({ onStartTrial, days = 14 }) {
+  const PERKS = ["No payment required", "Daily trial videos", `${days} day${days === 1 ? "" : "s"}, no strings`];
   return (
     <section className="py-10 sm:py-12 bg-white">
       <div className="max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-8">
@@ -14,10 +13,10 @@ export default function FreeTrialCTASection({ onStartTrial }) {
           </div>
 
           <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white mb-3">
-            Try YogaT20 Free for 14 Days
+            Try YogaT20 Free for {days} Day{days === 1 ? "" : "s"}
           </h2>
           <p className="text-sm sm:text-base text-white/90 mb-6 max-w-xl mx-auto">
-            Full access to videos, tracking, and your dashboard — no payment required to start.
+            Daily yoga videos on your dashboard — no payment required to start.
           </p>
 
           <div className="flex flex-wrap justify-center gap-x-5 gap-y-2 mb-7">
