@@ -16,6 +16,14 @@ export const fetchTrialStatus = async () => {
 };
 
 // ============================================
+// 🌐 PUBLIC — is the free trial offered + how many days (no login needed)
+// ============================================
+export const fetchTrialPublicSettings = async () => {
+  const response = await axios.get(`${API_BASE}/customer/free-trial/settings`, { timeout: 10000 });
+  return response.data.data; // { enabled, durationDays }
+};
+
+// ============================================
 // ✍️ REQUEST A TRIAL
 // ============================================
 export const requestFreeTrial = async () => {

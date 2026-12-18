@@ -32,9 +32,9 @@ export default function SelectTenure() {
   const [loading, setLoading] = useState(true);
   const { convert } = useCurrency();
 
-  // 🆓 Block purchasing while an active trial is running — checked here,
-  // on the tenure screen, so it's caught before checkout rather than at
-  // the final "Pay" step.
+  // 🆓 Buying during a free trial is allowed (client, 17 Dec): the trial
+  // ends and the plan starts the moment payment goes through. The trial
+  // state is only used for the info banner now.
   const [trialInfo, setTrialInfo] = useState(null);
   useEffect(() => {
     if (id !== "yogat20") return;
@@ -52,7 +52,8 @@ export default function SelectTenure() {
     };
   }, [id]);
 
-  const isTrialBlocked = trialInfo?.state === "active_trial";
+  const onTrial = trialInfo?.state === "active_trial";
+  const isTrialBlocked = false; // purchases are never blocked by a trial any more
 
   // 🔒 Subscription guard (existing logic preserved)
   useEffect(() => {
@@ -137,7 +138,7 @@ export default function SelectTenure() {
 
         {/* 🆓 Trial banner — shown above the plans, doesn't hide them.
             User can browse/compare pricing, just can't check out yet. */}
-        {!loading && isTrialBlocked && (
+        {!loading && onTrial && (
           <div className="flex items-start gap-3 bg-orange-50 border border-orange-100 rounded-2xl px-4 py-3 mb-6">
             <Clock size={18} className="text-orange-500 flex-shrink-0 mt-0.5" />
             <p className="text-sm text-gray-700">
@@ -147,7 +148,7 @@ export default function SelectTenure() {
                   ? ` — ${trialInfo.daysRemaining} day${trialInfo.daysRemaining === 1 ? "" : "s"} left`
                   : ""}
               </span>
-              . You can browse plans now, but purchasing is available once your trial ends.
+              . Buy a plan now and it starts right away — your trial ends and you get the full program.
             </p>
           </div>
         )}

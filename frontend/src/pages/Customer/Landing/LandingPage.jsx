@@ -25,7 +25,7 @@ import FreeTrialModal from "./components/FreeTrialModal";
 
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { isCustomerLoggedIn, buildLoginRedirect } from "../../../utils/customerAuthHelper";
-import { fetchTrialStatus } from "../../../services/customerFreeTrialService";
+import { fetchTrialStatus, fetchTrialPublicSettings } from "../../../services/customerFreeTrialService";
 
 // Only users who've never touched the trial (or were rejected, and can
 // resubmit) should see the CTA — anyone who's purchased a plan, is
@@ -67,6 +67,20 @@ export default function LandingPage() {
   // 🙈 Hide the CTA section entirely once it's not relevant to this user
   // (guests always see it — null = "not checked / show by default").
   const [showTrialCta, setShowTrialCta] = useState(true);
+  // ⚙️ trial length + on/off come from the super admin's settings
+  const [trialInfo, setTrialInfo] = useState({ enabled: true, durationDays: 14 });
+
+  useEffect(() => {
+    let mounted = true;
+    fetchTrialPublicSettings()
+      .then((s) => {
+        if (mounted && s) setTrialInfo({ enabled: s.enabled !== false, durationDays: Number(s.durationDays) || 14 });
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!isCustomerLoggedIn()) return; // guests: CTA stays visible, nothing to check
@@ -106,7 +120,9 @@ export default function LandingPage() {
 
       <main className="flex-1 w-full">
         <HeroSection />
-        {showTrialCta && <FreeTrialCTASection onStartTrial={handleStartTrial} />}
+        {showTrialCta && trialInfo.enabled && (
+          <FreeTrialCTASection onStartTrial={handleStartTrial} days={trialInfo.durationDays} />
+        )}
         <ConditionsSection />
         <OurStructureSection />
         <WhatYouGetSection />

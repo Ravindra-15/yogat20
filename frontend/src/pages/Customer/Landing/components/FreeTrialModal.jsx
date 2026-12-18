@@ -1,8 +1,9 @@
 /**
  * CUSTOMER MODULE — Free Trial Modal (YogaT20)
- * Shows trial benefits + lets the user request a 14-day free trial.
- * Content adapts to the user's current trial state (none / pending /
- * active / expired / rejected / already has a paid plan).
+ * Shows trial benefits + lets the user request a free trial (length set by
+ * the super admin). Content adapts to the user's trial state: none /
+ * pending / active / cooling down (next trial date) / rejected / has an
+ * active plan / trials switched off.
  */
 
 import { useEffect, useState } from "react";
@@ -13,11 +14,14 @@ import toast from "react-hot-toast";
 import { fetchTrialStatus, requestFreeTrial } from "../../../../services/customerFreeTrialService";
 import { useProfileGate } from "../../../../hooks/useProfileGate";
 
-const BENEFITS = [
-  "Full YogaT20 dashboard access for 14 days",
-  "Normal, Chair & High Intensity yoga videos",
-  "Daily progress tracking",
+const benefitsFor = (days) => [
+  `Daily YogaT20 trial videos for ${days} day${days === 1 ? "" : "s"}`,
+  "Try the program before you choose a plan",
+  "Buy a plan anytime — it starts right away",
 ];
+
+const fmtDate = (d) =>
+  new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
 export default function FreeTrialModal({ open, onClose }) {
   const navigate = useNavigate();
@@ -46,6 +50,8 @@ export default function FreeTrialModal({ open, onClose }) {
   }, [open]);
 
   if (!open) return null;
+
+  const trialDays = Number(status?.durationDays) || 14;
 
   const handleRequest = async () => {
     if (submitting) return;
@@ -108,8 +114,10 @@ export default function FreeTrialModal({ open, onClose }) {
         return (
           <div className="text-center py-4">
             <p className="text-sm text-gray-700 font-medium">
-              You've already used your one-time free trial for YogaT20.
+              You've already taken a free trial.
+              {status.nextEligibleAt ? ` Your next free trial is available from ${fmtDate(status.nextEligibleAt)}.` : ""}
             </p>
+            <p className="text-xs text-gray-500 mt-1.5">If you liked the program, you can purchase a plan anytime.</p>
             <button
               type="button"
               onClick={() => navigate("/programs/yogat20/tenure")}
@@ -120,11 +128,26 @@ export default function FreeTrialModal({ open, onClose }) {
           </div>
         );
 
+      case "disabled":
+        return (
+          <div className="text-center py-4">
+            <p className="text-sm text-gray-700 font-medium">Free trials aren't available right now.</p>
+            <button
+              type="button"
+              onClick={() => navigate("/programs/yogat20/tenure")}
+              className="mt-4 inline-flex items-center justify-center px-6 py-2.5 rounded-full text-sm font-semibold text-white bg-orange-500 hover:bg-orange-600 transition-colors"
+            >
+              View Plans
+            </button>
+          </div>
+        );
+
+      case "has_active_plan":
       case "has_purchased_plan":
         return (
           <div className="text-center py-4">
             <p className="text-sm text-gray-700 font-medium">
-              Free trials are only for new users — you've already purchased a YogaT20 plan.
+              You already have an active YogaT20 plan, so you don't need a free trial.
             </p>
             <button
               type="button"
@@ -155,7 +178,7 @@ export default function FreeTrialModal({ open, onClose }) {
               <h3 className="text-base font-bold text-gray-900">What's included</h3>
             </div>
             <ul className="space-y-2 mb-6">
-              {BENEFITS.map((b) => (
+              {benefitsFor(trialDays).map((b) => (
                 <li key={b} className="flex items-start gap-2 text-sm text-gray-600">
                   <CheckCircle2 size={15} className="text-emerald-500 flex-shrink-0 mt-0.5" />
                   {b}
@@ -193,7 +216,7 @@ export default function FreeTrialModal({ open, onClose }) {
         </button>
 
         <h2 className="text-xl sm:text-2xl font-bold text-gray-900 mb-1">
-          Free 14-Day Trial
+          Free {trialDays}-Day Trial
         </h2>
         <p className="text-sm text-gray-500 mb-5">Try YogaT20, on us.</p>
 
