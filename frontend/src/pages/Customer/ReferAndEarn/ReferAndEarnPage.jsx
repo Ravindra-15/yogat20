@@ -54,9 +54,11 @@ export default function ReferAndEarnPage() {
     })();
   }, []);
 
-  // 🔗 link points to THIS program's own site (each frontend has its own origin)
+  // 🔗 link points to THIS program's own site (each frontend has its own origin).
+  // It opens SIGN UP directly; after signing up the friend lands on the plans
+  // page (client, 17 Dec). Older "/?ref=" links still work too.
   const referralLink = referralCode
-    ? `${window.location.origin}/?ref=${referralCode}`
+    ? `${window.location.origin}/signup?ref=${encodeURIComponent(referralCode)}&next=${encodeURIComponent("/programs/yogat20/tenure")}`
     : "Generating your link...";
 
   const handleCopy = async () => {

@@ -12,17 +12,22 @@ import { useAuth } from "../../context/AuthContext";
 import useYogaBookingWindow from "../../hooks/useYogaBookingWindow";
 import { PROGRAM_ID } from "../../utils/programConfig";
 
-const NoPlan = () => {
+const NoPlan = ({ onTrial }) => {
   useEffect(() => {
-    toast("Book Doctor is available once you have a Yoga T20 plan.", { id: "book-doctor-plan" });
-  }, []);
+    toast(
+      onTrial
+        ? "You can take doctor appointments once you purchase a plan."
+        : "Book Doctor is available once you have a Yoga T20 plan.",
+      { id: "book-doctor-plan" }
+    );
+  }, [onTrial]);
   return <Navigate to={`/programs/${PROGRAM_ID}/tenure`} replace />;
 };
 
 const PlanHolderRoute = ({ children }) => {
   const { token } = useAuth() || {};
   const location = useLocation();
-  const { loading, hasPlan } = useYogaBookingWindow();
+  const { loading, hasPlan, onTrial } = useYogaBookingWindow();
 
   if (!token) {
     const next = `${location.pathname}${location.search}`;
@@ -35,7 +40,29 @@ const PlanHolderRoute = ({ children }) => {
       </div>
     );
   }
-  if (!hasPlan) return <NoPlan />;
+  if (!hasPlan) return <NoPlan onTrial={onTrial} />;
+  return children;
+};
+
+// 🆓 Free-trial users can't use doctor appointments yet → plans page with a
+// note. Everyone else (incl. past members viewing old appointments) passes.
+const TrialNote = () => {
+  useEffect(() => {
+    toast("You can take doctor appointments once you purchase a plan.", { id: "trial-appointments" });
+  }, []);
+  return <Navigate to={`/programs/${PROGRAM_ID}/tenure`} replace />;
+};
+
+export const NoTrialRoute = ({ children }) => {
+  const { loading, onTrial } = useYogaBookingWindow();
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center text-gray-400" aria-busy="true">
+        <Loader2 size={24} className="animate-spin" />
+      </div>
+    );
+  }
+  if (onTrial) return <TrialNote />;
   return children;
 };
 

@@ -26,7 +26,7 @@ import ForgotPassword from "./pages/Customer/ForgotPassword/ForgotPassword";
 import ResetOtp from "./pages/Customer/ForgotPassword/ResetOtp";
 import ResetPassword from "./pages/Customer/ForgotPassword/ResetPassword";
 import ProtectedRoute from "./components/common/ProtectedRoute";
-import PlanHolderRoute from "./components/common/PlanHolderRoute";
+import PlanHolderRoute, { NoTrialRoute } from "./components/common/PlanHolderRoute";
 import BookDoctor from "./pages/Customer/BookDoctor/BookDoctor";
 
 import DoctorDetail from "./pages/Customer/BookDoctor/DoctorDetail";
@@ -174,7 +174,10 @@ function App() {
           path="/my-appointments"
           element={
             <ProtectedRoute>
-              <MyAppointments />
+              {/* 🆓 free-trial users: appointments come with a plan */}
+              <NoTrialRoute>
+                <MyAppointments />
+              </NoTrialRoute>
             </ProtectedRoute>
           }
         />

@@ -1,6 +1,8 @@
 // Yoga T20 - Hero Section
 
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import TalkToTeamModal from "../../../../components/customer/TalkToTeamModal";
 import { getSubscriptionRedirect } from "../../../../utils/subscriptionGuard";
 import yogaHero from "../../../../assets/yoga-hero.png";
 
@@ -13,9 +15,9 @@ export default function HeroSection() {
     navigate(redirect || intendedPath);
   };
 
-  const handleConsultDoctor = () => {
-    navigate("/book-doctor");
-  };
+  // 💬 "Talk to our team" — opens a short enquiry form (client, 17 Dec)
+  const [talkOpen, setTalkOpen] = useState(false);
+  const handleConsultDoctor = () => setTalkOpen(true);
 
   return (
     <section className="relative bg-white overflow-hidden">
@@ -54,7 +56,7 @@ export default function HeroSection() {
                 onClick={handleConsultDoctor}
                 className="flex-1 sm:flex-none leading-tight border border-gray-300 hover:border-orange-400 hover:text-orange-500 text-gray-700 text-[12.5px] sm:text-[16px] lg:text-[17px] font-semibold px-3 sm:px-8 py-3 sm:py-4 rounded-full bg-white transition-all"
               >
-                Get a Free Consultation
+                Talk to Our Team
               </button>
             </div>
           </div>
@@ -91,6 +93,7 @@ export default function HeroSection() {
           </div>
         </div>
       </div>
+      {talkOpen && <TalkToTeamModal onClose={() => setTalkOpen(false)} />}
     </section>
   );
 }
