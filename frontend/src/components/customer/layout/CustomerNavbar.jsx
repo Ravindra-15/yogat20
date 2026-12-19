@@ -177,8 +177,9 @@ const CustomerNavbar = () => {
 
   const drawerRef = useRef(null);
 
-  // 🩺 Book Doctor only for members with a paid Yoga T20 plan
-  const { hasPlan } = useYogaBookingWindow();
+  // 🩺 Book Doctor only for members with a paid Yoga T20 plan;
+  // 🆓 free-trial users don't see My Appointments either
+  const { hasPlan, onTrial } = useYogaBookingWindow();
 
   // base links by auth state
   const baseLinks = (
@@ -187,7 +188,9 @@ const CustomerNavbar = () => {
       : isLoggedIn
         ? [...PUBLIC_LINKS, { to: "/book-doctor", label: "Book Doctor" }] // logged in, profile not finished
         : PUBLIC_LINKS
-  ).filter((l) => l.to !== "/book-doctor" || hasPlan);
+  )
+    .filter((l) => l.to !== "/book-doctor" || hasPlan)
+    .filter((l) => l.to !== "/my-appointments" || !onTrial);
 
   // subscribed users get an extra "Add Progress" link
   const links = isSubscribed

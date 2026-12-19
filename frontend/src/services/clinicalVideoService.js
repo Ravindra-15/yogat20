@@ -54,6 +54,16 @@ export const getCurrentVideo = async (programId, yogaType) => {
 };
 
 // ============================================
+// 🧘 VISIBLE YOGA TYPES (admin-managed for YogaT20)
+// ============================================
+export const getYogaTypes = async (programId) => {
+  const response = await customerApi.get("/customer/clinical-videos/yoga-types", {
+    params: { programId },
+  });
+  return response.data.data?.types || []; // [{ key, label, description }]
+};
+
+// ============================================
 // ✅ MARK VIDEO COMPLETE
 // ============================================
 /**

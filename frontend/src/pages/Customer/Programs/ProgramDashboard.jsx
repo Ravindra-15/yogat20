@@ -23,11 +23,13 @@ import {
 } from "lucide-react";
 import HabitTrackerForm from "./components/HabitTrackerForm";
 import { ProgressReportBody } from "./ProgressReport";
+import TrialFeatureLockModal from "../../../components/customer/TrialFeatureLockModal";
 import toast from "react-hot-toast";
 import CustomerNavbar from "../../../components/customer/layout/CustomerNavbar";
 import CustomerFooter from "../../../components/customer/layout/CustomerFooter";
 import ReferAndEarnSection from "../Landing/sections/ReferAndEarnSection";
 import {
+  getYogaTypes,
   getCurrentVideo,
   markVideoComplete,
 } from "../../../services/clinicalVideoService";
@@ -73,6 +75,21 @@ const YOGA_CARDS = [
     image: "/images/highintesityyogaimg.png",
   },
 ];
+
+// 🧘 Yoga types are managed by the super admin: build one card per visible
+// type, keeping the original artwork for the 3 built-in types.
+const DEFAULT_CARD_IMAGE = "/images/normalyogaimg.png";
+const cardsFromTypes = (types) =>
+  types.map((t) => {
+    const builtIn = YOGA_CARDS.find((c) => c.id === t.key);
+    return {
+      id: t.key,
+      label: builtIn?.label || (t.description ? t.description.slice(0, 40) : "Today's practice"),
+      bold: t.label,
+      image: builtIn?.image || DEFAULT_CARD_IMAGE,
+    };
+  });
+const GRID_COLS = { 1: "sm:grid-cols-1", 2: "sm:grid-cols-2", 3: "sm:grid-cols-3" };
 
 // ─── Progress Ring (self-contained component, no overflow) ──────────────────
 function ProgressRing() {
@@ -221,6 +238,8 @@ export default function ProgramDashboard() {
 
   // 📈 inline Add-Progress expand state
   const [showProgress, setShowProgress] = useState(false);
+  // 🔒 free-trial "purchase a plan" screen for Add Progress
+  const [trialLockOpen, setTrialLockOpen] = useState(false);
   const topRef = useRef(null); // scroll target after saving
   const consultRef = useRef(null); // "Your Free Consultations" section (top chip scrolls here)
   const progressRef = useRef(null); // scroll target when auto-opening from navbar
@@ -235,11 +254,45 @@ export default function ProgramDashboard() {
   const panelTimer = useRef(null);
   useEffect(() => () => clearTimeout(panelTimer.current), []);
 
+  // ⏲️ An open Add Progress / Past Logs panel closes by itself after 5 minutes
+  // with no activity inside it — typing, tapping or scrolling there resets the
+  // clock, so a half-filled form is never lost in the middle of entry.
+  const PANEL_IDLE_MS = 5 * 60 * 1000;
+  const idleTimer = useRef(null);
+  const anyPanelOpen = showProgress || showReport;
+  const armPanelIdle = () => {
+    clearTimeout(idleTimer.current);
+    idleTimer.current = setTimeout(() => {
+      setShowProgress(false);
+      setShowReport(false);
+    }, PANEL_IDLE_MS);
+  };
+  useEffect(() => {
+    if (!anyPanelOpen) {
+      clearTimeout(idleTimer.current);
+      return undefined;
+    }
+    idleTimer.current = setTimeout(() => {
+      setShowProgress(false);
+      setShowReport(false);
+    }, PANEL_IDLE_MS);
+    return () => clearTimeout(idleTimer.current);
+  }, [anyPanelOpen, PANEL_IDLE_MS]);
+  const bumpPanelIdle = () => {
+    if (anyPanelOpen) armPanelIdle();
+  };
+
   // Add Progress / Past Logs: only one open at a time. Opening one first
   // closes the other smoothly (300ms), then expands the new one.
   const togglePanel = (which) => {
     clearTimeout(panelTimer.current);
     const isAdd = which === "add";
+    // 🔒 free-trial users: progress logging is a plan feature → upgrade screen
+    if (isAdd && typeof trialDaysLeft === "number") {
+      setShowReport(false);
+      setTrialLockOpen(true);
+      return;
+    }
     if (isAdd ? showProgress : showReport) {
       (isAdd ? setShowProgress : setShowReport)(false);
       return;
@@ -289,6 +342,21 @@ export default function ProgramDashboard() {
   // 🎬 Pre-fetched current video for EACH yoga type.
   // Shape per entry: { video, completedToday, dayIndex, isScheduled } | null
   const [videosByType, setVideosByType] = useState({});
+  // 🧘 cards for the admin's visible yoga types (built-in 3 until loaded / on error)
+  const [yogaCards, setYogaCards] = useState(YOGA_CARDS);
+  const [typesReady, setTypesReady] = useState(false);
+  useEffect(() => {
+    let mounted = true;
+    getYogaTypes(id)
+      .then((types) => {
+        if (mounted && types.length) setYogaCards(cardsFromTypes(types));
+      })
+      .catch(() => {})
+      .finally(() => mounted && setTypesReady(true));
+    return () => {
+      mounted = false;
+    };
+  }, [id]);
   const [loadingVideos, setLoadingVideos] = useState(true);
   const [startingType, setStartingType] = useState(null); // type currently advancing
 
@@ -333,11 +401,12 @@ export default function ProgramDashboard() {
   // Pre-fetching is required so window.open() on click is synchronous and
   // does NOT get blocked by the browser's popup blocker.
   useEffect(() => {
+    if (!typesReady) return undefined;
     let mounted = true;
     (async () => {
       setLoadingVideos(true);
       try {
-        const types = Object.keys(YOGA_TYPES);
+        const types = yogaCards.map((c) => c.id);
         const results = await Promise.all(
           types.map((t) => getCurrentVideo(id, t).catch(() => null)),
         );
@@ -354,7 +423,7 @@ export default function ProgramDashboard() {
     return () => {
       mounted = false;
     };
-  }, [id]);
+  }, [id, typesReady, yogaCards]);
 
   // 📥 Load next appointment (once on mount)
   useEffect(() => {
@@ -514,7 +583,7 @@ export default function ProgramDashboard() {
   const handleStart = (type) => {
     const data = videosByType[type];
     if (!data?.video?.videoUrl) {
-      toast.error(`No ${YOGA_TYPES[type].label} video available yet.`);
+      toast.error(`No ${yogaCards.find((c) => c.id === type)?.bold || YOGA_TYPES[type]?.label || "yoga"} video available yet.`);
       return;
     }
 
@@ -778,11 +847,17 @@ export default function ProgramDashboard() {
           {/* ══════════════════════════════════════════════════ */}
           {/* 📈 INLINE ADD-PROGRESS (animated expand)            */}
           {/* ══════════════════════════════════════════════════ */}
-          <div>
+          <div
+            onPointerDown={bumpPanelIdle}
+            onKeyDown={bumpPanelIdle}
+            onInput={bumpPanelIdle}
+            onWheel={bumpPanelIdle}
+            onTouchMove={bumpPanelIdle}
+          >
           <div
             ref={progressRef}
             className={`grid transition-all duration-300 ease-in-out ${
-              showProgress
+              showProgress && typeof trialDaysLeft !== "number"
                 ? "grid-rows-[1fr] opacity-100"
                 : "grid-rows-[0fr] opacity-0"
             }`}
@@ -839,12 +914,12 @@ export default function ProgramDashboard() {
               </p>
               <p className="text-gray-400 text-xs mt-0.5">
                 Pick a style and hit Start — your video opens and the next one
-                unlocks tomorrow.
+                unlocks at 4 AM tomorrow.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 sm:divide-x sm:divide-orange-200">
-              {YOGA_CARDS.map((card) => {
+            <div className={`grid grid-cols-1 ${GRID_COLS[yogaCards.length] || "sm:grid-cols-2 lg:grid-cols-4"} sm:divide-x sm:divide-orange-200`}>
+              {yogaCards.map((card) => {
                 const data = videosByType[card.id];
                 const video = data?.video;
                 const completedToday = data?.completedToday;
@@ -943,8 +1018,19 @@ export default function ProgramDashboard() {
             {consultCards.length === 0 ? (
               <div className="mt-4 bg-gray-50 rounded-xl px-5 py-4 text-center">
                 <p className="text-sm text-gray-500">
-                  Purchase a plan to unlock free doctor consultations.
+                  {typeof trialDaysLeft === "number"
+                    ? "You're on a free trial — you can book doctor appointments once you purchase a plan."
+                    : "Purchase a plan to unlock free doctor consultations."}
                 </p>
+                {typeof trialDaysLeft === "number" && (
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/programs/${id}/tenure`, { state: { canGoBack: true } })}
+                    className="mt-3 inline-flex items-center justify-center px-5 py-2 rounded-full text-xs font-semibold text-white bg-orange-500 hover:bg-orange-600 transition-colors"
+                  >
+                    View Plans
+                  </button>
+                )}
               </div>
             ) : (
               <>
@@ -1141,6 +1227,17 @@ export default function ProgramDashboard() {
           <ReferAndEarnSection embedded />
           </div>
       </main>
+
+      {/* 🔒 trial: Add Progress → upgrade screen (also when opened from the menu) */}
+      {(trialLockOpen || (showProgress && typeof trialDaysLeft === "number")) && (
+        <TrialFeatureLockModal
+          programId={id}
+          onClose={() => {
+            setTrialLockOpen(false);
+            setShowProgress(false);
+          }}
+        />
+      )}
 
       <CustomerFooter />
     </div>

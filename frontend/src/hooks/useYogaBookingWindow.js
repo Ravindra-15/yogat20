@@ -63,9 +63,14 @@ const useYogaBookingWindow = () => {
     };
   }, [token]);
 
-  if (!token) return { loading: false, data: null, hasPlan: false };
+  if (!token) return { loading: false, data: null, hasPlan: false, onTrial: false };
   const current = state.token === token ? state : { data: known, loading: !known };
-  return { loading: current.loading, data: current.data, hasPlan: !!current.data?.hasPlan };
+  return {
+    loading: current.loading,
+    data: current.data,
+    hasPlan: !!current.data?.hasPlan,
+    onTrial: !!current.data?.onTrial, // 🆓 free trial, no paid plan
+  };
 };
 
 export default useYogaBookingWindow;
