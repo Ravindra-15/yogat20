@@ -28,6 +28,7 @@ import CustomerNavbar from "../../../components/customer/layout/CustomerNavbar";
 import CustomerFooter from "../../../components/customer/layout/CustomerFooter";
 import { getProgressReport } from "../../../services/habitProgressService";
 import ProgressPeriodView from "./components/ProgressPeriodView";
+import useTrialLockRedirect from "../../../hooks/useTrialLockRedirect";
 
 // 🎨 Program theme colour for the chart (tabs, selected day, today)
 const CHART_ACCENT = "#F97316";
@@ -318,6 +319,7 @@ export function ProgressReportBody({ id, refreshKey = 0 }) {
 export default function ProgressReport() {
   const { id } = useParams();
   const navigate = useNavigate();
+  useTrialLockRedirect(id, "pastLogs"); // 🔒 trial → dashboard "buy a plan" screen
 
   return (
     <div className="min-h-screen bg-[#F6F8FC] flex flex-col">

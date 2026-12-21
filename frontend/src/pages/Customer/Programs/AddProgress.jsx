@@ -26,6 +26,7 @@ import {
   buildHabitIconSrc,
 } from "../../../services/habitProgressService";
 import { fetchMyProfile } from "../../../services/customerProfileService";
+import useTrialLockRedirect from "../../../hooks/useTrialLockRedirect";
 
 const programTitles = {
   yogat20: "Yoga T20",
@@ -49,6 +50,7 @@ const getRange = (habit) => {
 export default function AddProgress() {
   const { id } = useParams();
   const navigate = useNavigate();
+  useTrialLockRedirect(id, "progress"); // 🔒 trial → dashboard "buy a plan" screen
   const programTitle = programTitles[id] || "Program";
 
   const [habits, setHabits] = useState([]);

@@ -24,6 +24,8 @@ import {
 } from "../../../services/customerBillingService";
 import TransactionRow from "./components/TransactionRow";
 import { getViewerTimezone } from "../../../utils/time";
+import { fetchMyFreeConsultCards } from "../../../services/customerFreeConsultService";
+import { summarizeConsultCards } from "../../../utils/freeConsultSummary";
 
 // 🏢 This frontend's program — change only this line when copying to another program
 const PROGRAM_ID = "yogat20";
@@ -47,9 +49,18 @@ export default function MyPlansAndBillings() {
   const [pendingRenewal, setPendingRenewal] = useState(null);
   const [pendingList, setPendingList] = useState([]);
   const [loading, setLoading] = useState(true);
+  // 🎁 free-consult cards for this program (null = couldn't load → numbers shown as "—")
+  const [consultCards, setConsultCards] = useState([]);
+  const [cardsFailed, setCardsFailed] = useState(false);
+  const [cardsLoading, setCardsLoading] = useState(true);
 
   // 📥 Load billing summary + transactions + subscription
   useEffect(() => {
+    // free consultations load on their own, so a failure here never hides the rest of the page
+    fetchMyFreeConsultCards(PROGRAM_ID)
+      .then((d) => setConsultCards(d?.cards || []))
+      .catch(() => setCardsFailed(true))
+      .finally(() => setCardsLoading(false));
     (async () => {
       try {
         const [s, t, sub] = await Promise.all([
@@ -69,6 +80,39 @@ export default function MyPlansAndBillings() {
       }
     })();
   }, []);
+
+  // 🩺 consultation numbers: free cards for this program + every completed consultation
+  const cs = summarizeConsultCards(consultCards);
+  // completed: the bigger of "completed consultations on record" and "free cards used"
+  // (a no-show uses a card without a consultation record; paid ones have a record but no card)
+  const completedCount = Math.max(summary.totalCompleted || 0, cs.completed);
+  const isPaidPlan = !!subscription && subscription.isActive && !subscription.isTrial;
+  const isTrialPlan = !!subscription && subscription.isActive && !!subscription.isTrial;
+  const missed = cs.expired + cs.cancelled;
+  const consultNote = (() => {
+    if (cardsFailed) return { text: "Couldn't load your free consultations right now. Please refresh the page." };
+    if (cs.total === 0) {
+      if (isPaidPlan) return { text: "Your current plan doesn't include free doctor consultations." };
+      return {
+        text: isTrialPlan
+          ? "You're on a free trial. Buy a plan to unlock your 1st free doctor consultation."
+          : "Buy a plan to unlock free doctor consultations.",
+        action: { label: "View Plans", to: `/programs/${PROGRAM_ID}/tenure` },
+      };
+    }
+    if (cs.ready > 0)
+      return {
+        text: `${cs.ready === 1 ? "1 free consultation is" : `${cs.ready} free consultations are`} ready to book${
+          cs.readyUntil ? `. Book before ${formatDate(cs.readyUntil)}` : ""
+        }.`,
+        action: { label: "Book Now", to: "/book-doctor" },
+      };
+    if (cs.locked > 0 && cs.nextUnlock)
+      return { text: `Your next free consultation unlocks on ${formatDate(cs.nextUnlock)}.` };
+    if (cs.booked > 0) return { text: "Your free consultation is booked. See My Appointments for details." };
+    return { text: `You've used all ${cs.total} free consultation${cs.total === 1 ? "" : "s"} on this plan.` };
+  })();
+  const dash = (n) => (cardsLoading || cardsFailed ? "—" : n);
 
   return (
     <div className="min-h-screen bg-[#F6F8FC] flex flex-col">
@@ -100,7 +144,7 @@ export default function MyPlansAndBillings() {
           {subscription && (
             <div className="bg-white rounded-2xl border border-[#E7EAF3] shadow-[0_1px_3px_rgba(16,24,40,0.04)] p-5 sm:p-6 flex flex-col w-full sm:w-auto sm:min-w-[220px]">
               <div className="flex items-center gap-2 mb-3">
-                <div className="w-8 h-8 bg-[#FFF7ED rounded-lg flex items-center justify-center">
+                <div className="w-8 h-8 bg-[#FFF7ED] rounded-lg flex items-center justify-center">
                   <CalendarClock size={16} className="text-orange-500" />
                 </div>
                 <span className="text-sm font-semibold text-gray-800">
@@ -116,9 +160,9 @@ export default function MyPlansAndBillings() {
             </div>
           )}
 
-          {/* Consultations */}
-          <div className="bg-white rounded-2xl border border-[#E7EAF3] shadow-[0_1px_3px_rgba(16,24,40,0.04)] p-5 sm:p-6 flex flex-col w-full sm:w-auto sm:min-w-[220px]">
-            <div className="flex items-center gap-2 mb-3">
+          {/* Consultations — available (free, this program) + completed */}
+          <div className="bg-white rounded-2xl border border-[#E7EAF3] shadow-[0_1px_3px_rgba(16,24,40,0.04)] p-5 sm:p-6 flex flex-col w-full sm:flex-1 min-w-0">
+            <div className="flex items-center gap-2 mb-4">
               <div className="w-8 h-8 bg-green-50 rounded-lg flex items-center justify-center">
                 <Activity size={16} className="text-green-500" />
               </div>
@@ -126,10 +170,43 @@ export default function MyPlansAndBillings() {
                 Consultations
               </span>
             </div>
-            <p className="text-3xl font-bold text-gray-800">
-              {loading ? "—" : summary.totalCompleted || 0}
-            </p>
-            <p className="text-xs text-gray-400 mt-0.5">Total completed</p>
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              {[
+                { label: "Available now", value: dash(cs.ready), hint: "Free · ready to book", tone: "text-orange-600" },
+                { label: "Coming up", value: dash(cs.locked), hint: "Free · unlock later", tone: "text-gray-800" },
+                { label: "Booked", value: dash(cs.booked), hint: "Upcoming", tone: "text-gray-800" },
+                { label: "Completed", value: loading ? "—" : completedCount, hint: "All time", tone: "text-green-600" },
+              ].map((x) => (
+                <div key={x.label} className="rounded-xl bg-[#F8FAFC] border border-[#EEF0F6] px-3 py-3">
+                  <p className={`text-2xl sm:text-3xl font-bold ${x.tone}`}>{x.value}</p>
+                  <p className="text-xs font-semibold text-gray-700 mt-1">{x.label}</p>
+                  <p className="text-[11px] text-gray-400">{x.hint}</p>
+                </div>
+              ))}
+            </div>
+
+            {!cardsLoading && (
+              <div className="mt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <p className="text-xs text-gray-500">
+                  {consultNote.text}
+                  {!cardsFailed && missed > 0 && (
+                    <span className="text-gray-400">
+                      {" "}
+                      ({missed} not used: {[cs.cancelled ? `${cs.cancelled} cancelled` : "", cs.expired ? `${cs.expired} expired` : ""].filter(Boolean).join(", ")})
+                    </span>
+                  )}
+                </p>
+                {consultNote.action && (
+                  <button
+                    onClick={() => navigate(consultNote.action.to, { state: { canGoBack: true } })}
+                    className="shrink-0 inline-flex items-center justify-center bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold px-4 py-2 rounded-full transition-colors"
+                  >
+                    {consultNote.action.label}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -248,7 +325,7 @@ export default function MyPlansAndBillings() {
         {/* ============================================ */}
         <div className="bg-white rounded-2xl border border-[#E7EAF3] shadow-[0_1px_3px_rgba(16,24,40,0.04)] p-5 sm:p-6">
           <div className="flex items-center gap-2 mb-1">
-            <div className="w-8 h-8 bg-[#FFF7ED rounded-lg flex items-center justify-center">
+            <div className="w-8 h-8 bg-[#FFF7ED] rounded-lg flex items-center justify-center">
               <Receipt size={16} className="text-orange-500" />
             </div>
             <h3 className="text-base font-bold text-gray-800">
