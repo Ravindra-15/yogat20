@@ -38,6 +38,7 @@ import { fetchMyProfile } from "../../../services/customerProfileService";
 import { fetchMySubscription } from "../../../services/customerBillingService";
 import { fetchMyFreeConsultCards } from "../../../services/customerFreeConsultService";
 import { getViewerTimezone, getZonedDateStr } from "../../../utils/time";
+import { summarizeConsultCards, cardState } from "../../../utils/freeConsultSummary";
 
 const programTitles = {
   yogat20: "Yoga T20",
@@ -238,8 +239,8 @@ export default function ProgramDashboard() {
 
   // 📈 inline Add-Progress expand state
   const [showProgress, setShowProgress] = useState(false);
-  // 🔒 free-trial "purchase a plan" screen for Add Progress
-  const [trialLockOpen, setTrialLockOpen] = useState(false);
+  // 🔒 free-trial "buy a plan" screen: null | "progress" (Add Progress) | "pastLogs" (View Past Logs)
+  const [trialLock, setTrialLock] = useState(null);
   const topRef = useRef(null); // scroll target after saving
   const consultRef = useRef(null); // "Your Free Consultations" section (top chip scrolls here)
   const progressRef = useRef(null); // scroll target when auto-opening from navbar
@@ -287,10 +288,12 @@ export default function ProgramDashboard() {
   const togglePanel = (which) => {
     clearTimeout(panelTimer.current);
     const isAdd = which === "add";
-    // 🔒 free-trial users: progress logging is a plan feature → upgrade screen
-    if (isAdd && typeof trialDaysLeft === "number") {
+    // 🔒 free-trial users: progress logging AND past logs are plan features →
+    // nothing expands, the "buy a plan" screen opens instead
+    if (typeof trialDaysLeft === "number") {
       setShowReport(false);
-      setTrialLockOpen(true);
+      setShowProgress(false);
+      setTrialLock(isAdd ? "progress" : "pastLogs");
       return;
     }
     if (isAdd ? showProgress : showReport) {
@@ -370,6 +373,24 @@ export default function ProgramDashboard() {
   // 🆓 Free trial countdown — set only when the active subscription is a trial
   const [trialDaysLeft, setTrialDaysLeft] = useState(null);
   const [planCreditsLeft, setPlanCreditsLeft] = useState(0);
+
+  // 🔒 trial found out after a panel was already opened (tapped while the
+  // subscription was still loading) → close it; Past Logs shows the plan screen.
+  // Also picks up ?locked=pastLogs|progress from the standalone report pages.
+  useEffect(() => {
+    if (typeof trialDaysLeft !== "number") return;
+    if (showReport) {
+      setShowReport(false);
+      setTrialLock("pastLogs");
+    }
+    const locked = searchParams.get("locked");
+    if (locked === "pastLogs" || locked === "progress") {
+      setTrialLock(locked);
+      searchParams.delete("locked");
+      setSearchParams(searchParams, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trialDaysLeft, showReport]);
 
   // 🎁 NEW per-card free-consult system
   const [consultCards, setConsultCards] = useState([]); // [{_id,cardIndex,status,validFrom,validUntil,appointment,isBookableNow}]
@@ -614,6 +635,44 @@ export default function ProgramDashboard() {
     })();
   };
 
+  // 🩺 free consultations status line under the greeting — one message per case
+  const consultSummary = summarizeConsultCards(consultCards);
+  const goConsults = () => consultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const goPlans = () => navigate(`/programs/${id}/tenure`, { state: { canGoBack: true } });
+  const consultChip = (() => {
+    const s = consultSummary;
+    // trial (or no cards yet on a trial) → invite to unlock the first one
+    if (typeof trialDaysLeft === "number" && s.total === 0) {
+      return { text: "Unlock your 1st free doctor consultation with a plan", action: "View Plans", onClick: goPlans, locked: true };
+    }
+    if (s.total === 0) return null; // still loading, or this plan has no free consultations
+    const usedAny = s.completed + s.booked + s.cancelled + s.expired > 0;
+    if (s.ready > 0) {
+      const text =
+        s.ready === 1
+          ? `Your ${usedAny ? "next" : "1st"} free consultation is ready to book${s.readyUntil ? ` (until ${formatShortDate(s.readyUntil)})` : ""}`
+          : `${s.ready} free consultations ready to book`;
+      return { text, action: "Book now", onClick: () => navigate("/book-doctor") };
+    }
+    if (s.booked > 0 && s.nextBooked) {
+      return { text: `Free consultation booked: ${formatAppointmentDate(s.nextBooked.scheduledAt)}`, action: "View", onClick: goConsults };
+    }
+    if (s.locked > 0 && s.nextUnlock) {
+      return {
+        text: `Your ${usedAny ? "next" : "1st"} free consultation unlocks on ${formatShortDate(s.nextUnlock)}`,
+        action: "View",
+        onClick: goConsults,
+        locked: true,
+      };
+    }
+    // nothing left to use
+    return {
+      text: `You've used all ${s.total} free consultation${s.total === 1 ? "" : "s"}`,
+      action: "Book a doctor",
+      onClick: () => navigate("/book-doctor"),
+    };
+  })();
+
   return (
     <div className="min-h-screen bg-[#F6F8FC] flex flex-col">
       {/* 🎂 BIRTHDAY WISH POPUP (manual close; theme-neutral so it pastes into any program) */}
@@ -772,20 +831,20 @@ export default function ProgramDashboard() {
                 <p className="text-gray-400 text-sm mt-1">
                   Let's track your wellness journey for today
                 </p>
-                {/* 🩺 free consultations count — same count as the section below; tap to jump there */}
-                {consultCards.length > 0 && (
+                {/* 🩺 free consultations status — one clear line for every case; same numbers as the section below */}
+                {consultChip && (
                   <div className="mt-3">
                     <button
                       type="button"
-                      onClick={() => consultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                      onClick={consultChip.onClick}
                       className="inline-flex items-center gap-2 max-w-full rounded-full border border-orange-100 hover:border-orange-300 bg-orange-50 pl-1.5 pr-3.5 py-1.5 text-xs sm:text-sm font-semibold text-orange-700 text-left transition-colors"
                     >
                       <span className="w-6 h-6 rounded-full bg-orange-500 flex items-center justify-center shrink-0">
-                        <Stethoscope size={13} className="text-white" />
+                        {consultChip.locked ? <Lock size={12} className="text-white" /> : <Stethoscope size={13} className="text-white" />}
                       </span>
                       <span>
-                        {bookableCount} free consultation{bookableCount === 1 ? "" : "s"} available now
-                        <span className="font-medium opacity-70"> · View</span>
+                        {consultChip.text}
+                        <span className="font-medium opacity-70"> · {consultChip.action}</span>
                       </span>
                     </button>
                   </div>
@@ -878,9 +937,9 @@ export default function ProgramDashboard() {
           {/* 📊 INLINE PAST LOGS — Progress Report (animated expand) */}
           <div
             ref={reportRef}
-            inert={!showReport}
+            inert={!showReport || typeof trialDaysLeft === "number"}
             className={`grid scroll-mt-24 transition-all duration-300 ease-in-out ${
-              showReport
+              showReport && typeof trialDaysLeft !== "number"
                 ? "grid-rows-[1fr] opacity-100"
                 : "grid-rows-[0fr] opacity-0"
             }`}
@@ -1019,8 +1078,8 @@ export default function ProgramDashboard() {
               <div className="mt-4 bg-gray-50 rounded-xl px-5 py-4 text-center">
                 <p className="text-sm text-gray-500">
                   {typeof trialDaysLeft === "number"
-                    ? "You're on a free trial — you can book doctor appointments once you purchase a plan."
-                    : "Purchase a plan to unlock free doctor consultations."}
+                    ? "You're on a free trial. Buy a plan to unlock your 1st free doctor consultation."
+                    : "Buy a plan to unlock free doctor consultations."}
                 </p>
                 {typeof trialDaysLeft === "number" && (
                   <button
@@ -1051,9 +1110,11 @@ export default function ProgramDashboard() {
                 {(() => {
                   // sort: booked first → bookable-now → completed/cancelled/expired (used ones last)
                   const rank = (c) => {
-                    if (c.status === "booked") return 0;
-                    if (c.status === "available" && c.isBookableNow) return 1;
-                    return 2; // completed / cancelled / expired
+                    const st = cardState(c);
+                    if (st === "booked") return 0;
+                    if (st === "ready") return 1;
+                    if (st === "locked") return 2;
+                    return 3; // completed / cancelled / expired
                   };
                   const sortedCards = [...consultCards].sort(
                     (a, b) => rank(a) - rank(b) || a.cardIndex - b.cardIndex
@@ -1070,10 +1131,12 @@ export default function ProgramDashboard() {
                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 mt-2">
                         {visibleCards.map((card) => {
                           const appt = card.appointment;
-                          const status = card.status;
+                          // live state: an "available" card whose window has ended counts as expired
+                          const live = cardState(card);
+                          const status = live === "ready" || live === "locked" ? "available" : live;
 
                           // 🎫 BOOKABLE card (available + window covers now)
-                          if (status === "available" && card.isBookableNow) {
+                          if (live === "ready") {
                             return (
                               <button
                                 key={card._id}
@@ -1102,7 +1165,7 @@ export default function ProgramDashboard() {
                           }
 
                           // 🔒 NOT YET active (future window) — available but validFrom in future
-                          if (status === "available" && !card.isBookableNow) {
+                          if (live === "locked") {
                             return (
                               <div
                                 key={card._id}
@@ -1200,8 +1263,8 @@ export default function ProgramDashboard() {
                         })}
                       </div>
 
-                      {/* Show all / less toggle (only if > 4 cards) */}
-                      {consultCards.length > 4 && (
+                      {/* Show all / less toggle (only when some cards are hidden: first 6 shown) */}
+                      {consultCards.length > 6 && (
                         <div className="flex justify-center mt-4">
                           <button
                             type="button"
@@ -1228,13 +1291,15 @@ export default function ProgramDashboard() {
           </div>
       </main>
 
-      {/* 🔒 trial: Add Progress → upgrade screen (also when opened from the menu) */}
-      {(trialLockOpen || (showProgress && typeof trialDaysLeft === "number")) && (
+      {/* 🔒 trial: Add Progress / View Past Logs → "buy a plan" screen (also when opened from the menu) */}
+      {(trialLock || (showProgress && typeof trialDaysLeft === "number")) && (
         <TrialFeatureLockModal
           programId={id}
+          feature={trialLock || "progress"}
           onClose={() => {
-            setTrialLockOpen(false);
+            setTrialLock(null);
             setShowProgress(false);
+            setShowReport(false);
           }}
         />
       )}

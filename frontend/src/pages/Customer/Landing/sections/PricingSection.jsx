@@ -69,7 +69,9 @@ export default function PricingSection() {
           landingOnly: true,
         });
         if (!mounted) return;
-        setPlans(fetched.slice(0, 2));
+        // longest plan first (12 months before 3 months), only two plans on the landing page
+        const months = (p) => p.durationMonths || parseMonths(p.planName) || 0;
+        setPlans([...fetched].sort((a, b) => months(b) - months(a)).slice(0, 2));
       } catch (err) {
         console.error("Failed to load plans:", err);
         if (mounted) setPlans([]);
@@ -208,29 +210,23 @@ export default function PricingSection() {
         )}
 
         {/* COMPARISON TABLE — points + ✓ / ✗ per plan from the admin.
-            One column per plan shown above (admin's "show on website" plans);
-            no plans shown → no table. Fits the screen on phones, compact columns. */}
+            One column per plan shown above (longest plan first, highlighted).
+            Compact: the table is only as wide as its content (feature names +
+            narrow plan columns), centred — spare room stays outside the table,
+            never inside the columns. */}
         {!loading && rowsReady && plans.length > 0 && (() => {
           const cols = plans;
           return (
-            <div className={`${cols.length === 1 ? "max-w-xl" : "max-w-3xl"} mx-auto rounded-[20px] sm:rounded-[28px] border-2 border-[#0F5A53]/15 shadow-sm bg-white overflow-hidden`}>
-              <table className="w-full table-fixed">
-                <colgroup>
-                  <col className={cols.length > 2 ? "w-[40%]" : "w-[52%] sm:w-[56%]"} />
-                  {cols.map((c) => (
-                    <col key={c._id} />
-                  ))}
-                </colgroup>
+            <div className="w-fit max-w-full mx-auto rounded-[20px] sm:rounded-[24px] bg-gradient-to-b from-[#EEFAF8] to-white border border-[#0F5A53]/10 shadow-sm overflow-hidden">
+              <table className="table-auto border-collapse">
                 <thead>
-                  <tr className="border-b-2 border-[#0F5A53]/20">
-                    <th className="text-left px-3 sm:px-6 py-3 sm:py-4 text-gray-500 font-semibold text-[12px] sm:text-sm uppercase tracking-wide">
-                      Features
-                    </th>
+                  <tr>
+                    <th className="pl-4 sm:pl-8 pr-2 sm:pr-4 py-3 sm:py-4" aria-label="Features" />
                     {cols.map((plan, idx) => (
                       <th
                         key={plan._id}
-                        className={`px-1.5 sm:px-4 py-3 sm:py-4 text-center font-bold leading-tight text-[13px] sm:text-[18px] lg:text-[20px] border-l-2 border-[#0F5A53]/15 break-words ${
-                          idx === 0 ? "text-[#0F5A53] bg-[#EAF7F5]" : "text-gray-800"
+                        className={`w-[92px] sm:w-[150px] px-2 sm:px-4 pt-4 pb-3 sm:pt-5 sm:pb-4 text-center font-extrabold leading-tight text-[15px] sm:text-[22px] lg:text-[24px] whitespace-nowrap ${
+                          idx === 0 ? "text-[#0F5A53] bg-[#CDEEEA]" : "text-gray-600"
                         }`}
                       >
                         {plan.planName}
@@ -241,8 +237,8 @@ export default function PricingSection() {
 
                 <tbody>
                   {rows.map((row) => (
-                    <tr key={row.key} className="border-b border-[#0F5A53]/10 last:border-b-0">
-                      <td className="px-3 sm:px-6 py-2.5 sm:py-3.5 text-gray-900 font-semibold text-[13px] sm:text-[16px] lg:text-[17px] leading-snug break-words">
+                    <tr key={row.key}>
+                      <td className="pl-4 sm:pl-8 pr-3 sm:pr-6 py-3 sm:py-4 max-w-[170px] sm:max-w-[300px] border-b border-[#0F5A53]/15 text-[#173B3F] font-bold text-[13px] sm:text-[17px] leading-snug break-words">
                         {row.label}
                       </td>
                       {cols.map((plan, idx) => {
@@ -250,12 +246,12 @@ export default function PricingSection() {
                         return (
                           <td
                             key={plan._id}
-                            className={`px-1 sm:px-4 py-2.5 sm:py-3.5 text-center border-l-2 border-[#0F5A53]/15 ${idx === 0 ? "bg-[#EAF7F5]" : ""}`}
+                            className={`px-2 sm:px-4 py-3 sm:py-4 text-center ${idx === 0 ? "bg-[#CDEEEA]/60" : ""}`}
                           >
                             {included ? (
-                              <Check size={18} className="text-teal-600 mx-auto stroke-[3]" aria-label="Included" />
+                              <Check className="w-5 h-5 sm:w-7 sm:h-7 text-green-500 mx-auto stroke-[3.5]" aria-label="Included" />
                             ) : (
-                              <X size={18} className="text-rose-500 mx-auto stroke-[3]" aria-label="Not included" />
+                              <X className="w-4 h-4 sm:w-5 sm:h-5 text-red-500 mx-auto stroke-[3.5]" aria-label="Not included" />
                             )}
                           </td>
                         );
