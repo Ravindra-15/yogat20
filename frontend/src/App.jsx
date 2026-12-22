@@ -87,6 +87,7 @@ import AvailabilityManager from "./pages/Doctor/AvailabilityManager/Availability
 import Notifications from "./pages/Doctor/Notifications/Notifications";
 import Settings from "./pages/Doctor/Settings/Settings";
 import WhatsAppFloat from "./components/common/WhatsAppFloat";
+import BuyPlanNudge from "./components/customer/BuyPlanNudge";
 
 function App() {
   return (
@@ -366,6 +367,8 @@ function App() {
       </Routes>
       {/* 💬 floats over every page */}
       <WhatsAppFloat />
+      {/* 🛒 signed in but no plan → "buy a plan" popup, at most every 2 hours */}
+      <BuyPlanNudge />
       </div>
    </Router>
     </GoogleOAuthProvider>
