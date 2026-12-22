@@ -13,7 +13,6 @@ import ConditionsSection from "./sections/ConditionsSection";
 import OurStructureSection from "./sections/OurStructureSection";
 import WhatYouGetSection from "./sections/WhatYouGetSection";
 import PricingSection from "./sections/PricingSection";
-import HealingCTASection from "./sections/HealingCTASection";
 import FreeTrialCTASection from "./sections/FreeTrialCTASection";
 import ReviewsSection from "./sections/ReviewsSection";
 import ProgramsSection from "./sections/ProgramsSection";
@@ -67,16 +66,21 @@ export default function LandingPage() {
   // 🙈 Hide the CTA section entirely once it's not relevant to this user
   // (guests always see it — null = "not checked / show by default").
   const [showTrialCta, setShowTrialCta] = useState(true);
-  // ⚙️ trial length + on/off come from the super admin's settings
-  const [trialInfo, setTrialInfo] = useState({ enabled: true, durationDays: 14 });
+  // ⚙️ trial length + on/off come from the super admin's settings.
+  // Hidden until the setting is loaded and says ON — so when the admin turns
+  // the free trial OFF the section never shows (no flash while loading, and
+  // not shown if the setting can't be read).
+  const [trialInfo, setTrialInfo] = useState({ enabled: false, durationDays: 14 });
 
   useEffect(() => {
     let mounted = true;
     fetchTrialPublicSettings()
       .then((s) => {
-        if (mounted && s) setTrialInfo({ enabled: s.enabled !== false, durationDays: Number(s.durationDays) || 14 });
+        if (mounted) setTrialInfo({ enabled: s?.enabled === true, durationDays: Number(s?.durationDays) || 14 });
       })
-      .catch(() => {});
+      .catch(() => {
+        if (mounted) setTrialInfo((t) => ({ ...t, enabled: false }));
+      });
     return () => {
       mounted = false;
     };
@@ -127,7 +131,7 @@ export default function LandingPage() {
         <OurStructureSection />
         <WhatYouGetSection />
         <PricingSection />
-        <HealingCTASection />
+        {/* "Start your healing journey by Booking Health Expert" — hidden for Yoga T20 (client, 19 Dec 2026) */}
         <ReviewsSection />
         <ProgramsSection />
         <FAQSection />

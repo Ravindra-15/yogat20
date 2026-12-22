@@ -5,18 +5,32 @@ import { getSubscriptionRedirect } from "../../../../utils/subscriptionGuard";
 import whatIsYogaT20Img from "../../../../assets/what-is-yogat20.png";
 import dailyTrackingImg from "../../../../assets/daily-tracking-phone.png";
 import doctorConsultImg from "../../../../assets/doctor-consult.png";
+import { useAuth } from "../../../../context/AuthContext";
+import useYogaBookingWindow from "../../../../hooks/useYogaBookingWindow";
 
 export default function ConditionsSection() {
   const navigate = useNavigate();
+  // 🩺 Doctor Consultation card: only members with a PAID plan can book a doctor
+  // (Book Doctor itself is guarded by PlanHolderRoute). Everyone else — logged
+  // out, logged in without a plan, or on a free trial — is shown how to unlock it.
+  const { token } = useAuth() || {};
+  const { loading: planLoading, hasPlan, onTrial } = useYogaBookingWindow();
+  const consultCopy = hasPlan
+    ? { text: "Book 1-On-1 Calls With Experts.", cta: "Get Consult Now", onClick: () => navigate("/book-doctor") }
+    : {
+        text: onTrial
+          ? "You're on a free trial. Buy a plan to unlock free 1-on-1 calls with our experts."
+          : token
+            ? "Free 1-on-1 calls with our experts come with every Yoga T20 plan."
+            : "Get free 1-on-1 calls with our experts when you join a Yoga T20 plan.",
+        cta: "View Plans",
+        onClick: () => handleStartJourney(),
+      };
 
   const handleStartJourney = () => {
     const intendedPath = "/programs/yogat20/tenure";
     const redirect = getSubscriptionRedirect(intendedPath);
     navigate(redirect || intendedPath);
-  };
-
-  const handleConsultDoctor = () => {
-    navigate("/book-doctor");
   };
 
   return (
@@ -130,14 +144,16 @@ export default function ConditionsSection() {
                 Doctor
                 <br className="sm:hidden" /> Consultation
               </h3>
-              <p className="text-white/95 text-xs sm:text-sm mb-3 sm:mb-4">
-                Book 1-On-1 Calls With Experts.
+              {/* while the plan check loads, keep the space so nothing jumps or flashes the wrong button */}
+              <p className={`text-white/95 text-xs sm:text-sm mb-3 sm:mb-4 min-h-[1.25rem] ${planLoading ? "invisible" : ""}`}>
+                {consultCopy.text}
               </p>
               <button
-                onClick={handleConsultDoctor}
-                className="bg-white hover:bg-gray-50 text-orange-500 text-xs sm:text-sm font-semibold px-4 sm:px-5 py-2 rounded-full transition-colors shadow-sm self-start"
+                onClick={consultCopy.onClick}
+                disabled={planLoading}
+                className={`bg-white hover:bg-gray-50 text-orange-500 text-xs sm:text-sm font-semibold px-4 sm:px-5 py-2 rounded-full transition-colors shadow-sm self-start ${planLoading ? "invisible" : ""}`}
               >
-                Get Consult Now
+                {consultCopy.cta}
               </button>
             </div>
 
