@@ -10,6 +10,7 @@ import { getProgramPlans } from "../../../services/programPlanService";
 import { getPurchaseRules } from "../../../services/programService";
 import { useCurrency } from "../../../hooks/useCurrency";
 import { fetchTrialStatus } from "../../../services/customerFreeTrialService";
+import { trialTone, trialDaysText } from "../../../utils/trialUrgency";
 
 const programNames = {
   yogat20: "Yoga T20",
@@ -127,7 +128,7 @@ export default function SelectTenure() {
 
         <div className="text-center mb-8">
           <h2 className="text-2xl sm:text-3xl font-bold text-gray-800 mb-2">
-            Select your Tenure
+            Select your Plan
           </h2>
           <p className="text-sm text-gray-500">
             Hey{" "}
@@ -139,14 +140,18 @@ export default function SelectTenure() {
         {/* 🆓 Trial banner — shown above the plans, doesn't hide them.
             User can browse/compare pricing, just can't check out yet. */}
         {!loading && onTrial && (
-          <div className="flex items-start gap-3 bg-orange-50 border border-orange-100 rounded-2xl px-4 py-3 mb-6">
-            <Clock size={18} className="text-orange-500 flex-shrink-0 mt-0.5" />
+          // 🎨 colour follows how close the trial is to ending (utils/trialUrgency)
+          <div className={`flex items-start gap-3 border rounded-2xl px-4 py-3 mb-6 ${trialTone(trialInfo?.daysRemaining).box}`}>
+            <Clock size={18} className={`${trialTone(trialInfo?.daysRemaining).icon} flex-shrink-0 mt-0.5`} />
             <p className="text-sm text-gray-700">
               <span className="font-semibold">
                 You're on a free trial
-                {typeof trialInfo?.daysRemaining === "number"
-                  ? ` — ${trialInfo.daysRemaining} day${trialInfo.daysRemaining === 1 ? "" : "s"} left`
-                  : ""}
+                {typeof trialInfo?.daysRemaining === "number" && (
+                  <>
+                    {" — "}
+                    <span className={trialTone(trialInfo.daysRemaining).strong}>{trialDaysText(trialInfo.daysRemaining)}</span>
+                  </>
+                )}
               </span>
               . Buy a plan now and it starts right away — your trial ends and you get the full program.
             </p>
