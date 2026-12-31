@@ -3,7 +3,7 @@
  * Route: /refer-and-earn (protected)
  */
 
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
@@ -18,51 +18,60 @@ import {
 
 import CustomerNavbar from "../../../components/customer/layout/CustomerNavbar";
 import CustomerFooter from "../../../components/customer/layout/CustomerFooter";
-import { useAuth } from "../../../context/AuthContext";
 import { fetchMyReferral } from "../../../services/customerReferralService";
+import { isPlanRequiredError, notifyReferNeedsPlan } from "../../../utils/referAccess";
 
 export default function ReferAndEarnPage() {
   const navigate = useNavigate();
-  const { user } = useAuth();
 
   const [copied, setCopied] = useState(false);
   const [referralCode, setReferralCode] = useState("");
-  // 🚫 max-rewards limit — blocks further sharing and shows a popup
-  const [limit, setLimit] = useState({ reached: false, max: 24 });
-  const [showLimitModal, setShowLimitModal] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  // referrals are unlimited now (client, 31 Dec) — no cap, no limit popup
   const [stats, setStats] = useState({
-    invitesSent: 0,
-    friendsJoined: 0,
-    rewardsCount: 0,
+    signedUp: 0,
+    successful: 0,
     freeDaysEarned: 0,
+    consultsEarned: 0,
+    nextConsultIn: 3,
   });
 
-  // 📥 load my referral code + stats
+  // 📥 load my referral code + stats (the server answers 403 PLAN_REQUIRED and
+  // no code at all if the plan ended — e.g. while this page was open)
   useEffect(() => {
+    let alive = true;
     (async () => {
       try {
         const data = await fetchMyReferral();
+        if (!alive) return;
         setReferralCode(data?.referralCode || "");
-        if (data?.stats) setStats(data.stats);
-        setLimit({
-          reached: !!data?.limitReached,
-          max: data?.maxRewards || 24,
-        });
-      } catch {
-        // soft fail — page still renders with empty values
+        if (data?.stats) setStats((s) => ({ ...s, ...data.stats }));
+      } catch (err) {
+        if (!alive) return;
+        if (isPlanRequiredError(err)) {
+          notifyReferNeedsPlan();
+          navigate("/", { replace: true });
+          return;
+        }
+        setLoadFailed(true);
       }
     })();
-  }, []);
+    return () => {
+      alive = false;
+    };
+  }, [navigate]);
 
   // 🔗 link points to THIS program's own site (each frontend has its own origin).
   // It opens SIGN UP directly; after signing up the friend lands on the plans
   // page (client, 17 Dec). Older "/?ref=" links still work too.
   const referralLink = referralCode
     ? `${window.location.origin}/signup?ref=${encodeURIComponent(referralCode)}&next=${encodeURIComponent("/programs/yogat20/tenure")}`
+    : loadFailed
+    ? "Couldn't load your link. Please refresh the page."
     : "Generating your link...";
 
   const handleCopy = async () => {
-    if (limit.reached) return setShowLimitModal(true);
+    if (!referralCode) return toast.error("Your link isn't ready yet");
     try {
       await navigator.clipboard.writeText(referralLink);
       setCopied(true);
@@ -74,9 +83,9 @@ export default function ReferAndEarnPage() {
   };
 
   const handleWhatsAppShare = () => {
-    if (limit.reached) return setShowLimitModal(true);
+    if (!referralCode) return toast.error("Your link isn't ready yet");
     const message = encodeURIComponent(
-      `Hey! Join Zealtho with my referral and get 30 days of Yoga T20 free: ${referralLink}`
+      `Hey! I'm doing Yoga T20, just 20 minutes of yoga a day. Join with my link: ${referralLink}`
     );
     window.open(`https://wa.me/?text=${message}`, "_blank");
   };
@@ -199,13 +208,15 @@ export default function ReferAndEarnPage() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 max-w-[1400px] mx-auto">
             <ProgressCard
               icon={Send}
-              label="Invites Sent"
-              value={stats.invitesSent}
+              label="Friends Joined"
+              value={stats.signedUp}
+              note="Signed up with your link"
             />
             <ProgressCard
               icon={Users}
-              label="Friends Joined"
-              value={stats.friendsJoined}
+              label="Successful Referrals"
+              value={stats.successful}
+              note="Bought a plan"
             />
             <ProgressCard
               icon={Trophy}
@@ -215,51 +226,28 @@ export default function ReferAndEarnPage() {
               footer={
                 <div className="mt-4 bg-white/20 rounded-xl px-4 py-2.5 text-center">
                   <p className="text-xs font-medium text-white/90">
-                    Rewards applied
+                    Free consultations earned
                   </p>
                   <p className="text-sm font-semibold text-white">
-                    {stats.rewardsCount}
+                    {stats.consultsEarned}
                   </p>
                 </div>
               }
             />
           </div>
+
+          {/* 🎁 1 free consultation for every 3 successful referrals — unlimited */}
+          <p className="text-center text-sm sm:text-base text-gray-600 mt-8">
+            Every 3 successful referrals earn you a free doctor consultation.{" "}
+            <strong className="text-gray-900">
+              {Number(stats.nextConsultIn) === 1 ? "1 more referral" : `${Number(stats.nextConsultIn) || 3} more referrals`}
+            </strong>{" "}
+            to your next one. There's no limit on referrals.
+          </p>
         </div>
       </main>
 
       <CustomerFooter />
-
-      {/* 🚫 Referral limit reached popup */}
-      {showLimitModal && (
-        <div
-          className="fixed inset-0 z-[100] bg-black/50 flex items-center justify-center px-4"
-          onClick={() => setShowLimitModal(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            className="bg-white rounded-3xl w-full max-w-md p-8 text-center shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="w-14 h-14 rounded-full bg-orange-50 flex items-center justify-center mx-auto mb-4">
-              <Trophy size={22} className="text-orange-400" />
-            </div>
-            <h3 className="text-2xl font-bold text-gray-900 mb-2">
-              Referral limit reached
-            </h3>
-            <p className="text-gray-600 text-sm sm:text-base mb-6">
-              Thank you for reaching the maximum referral limit of {limit.max}{" "}
-              members.
-            </p>
-            <button
-              onClick={() => setShowLimitModal(false)}
-              className="w-full px-6 py-3 bg-orange-400 hover:bg-orange-500 text-white text-sm font-semibold rounded-full shadow-[0_4px_14px_rgba(249,115,22,0.3)] transition-colors"
-            >
-              Got it
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
@@ -280,7 +268,7 @@ const StepCircle = ({ icon: Icon, title, subtitle }) => (
 // ============================================
 // 🔹 PROGRESS CARD
 // ============================================
-const ProgressCard = ({ icon: Icon, label, value, highlight, footer }) => {
+const ProgressCard = ({ icon: Icon, label, value, highlight, footer, note }) => {
   if (highlight) {
     return (
       <div className="bg-gradient-to-br from-orange-400 to-orange-500 rounded-2xl p-8 sm:p-10 text-white shadow-[0_8px_30px_rgba(249,115,22,0.25)] flex flex-col items-center justify-center min-h-[300px]">
@@ -301,6 +289,7 @@ const ProgressCard = ({ icon: Icon, label, value, highlight, footer }) => {
       </div>
       <p className="text-base font-medium text-gray-600 text-center">{label}</p>
       <p className="text-5xl font-bold text-gray-900 text-center mt-3">{value}</p>
+      {note && <p className="text-xs text-gray-400 text-center mt-2">{note}</p>}
     </div>
   );
 };

@@ -20,6 +20,7 @@ import FAQSection from "./sections/FAQSection";
 import CallbackSection from "./sections/CallbackSection";
 import ReferAndEarnSection from "./sections/ReferAndEarnSection";
 import WelcomePopup from "./components/WelcomePopup";
+import useCanRefer from "../../../hooks/useCanRefer";
 import FreeTrialModal from "./components/FreeTrialModal";
 
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -42,6 +43,8 @@ export default function LandingPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  // 🎁 active Yoga T20 plan → Refer & Earn replaces the Free Trial section
+  const { loading: referLoading, canRefer } = useCanRefer();
 
   // 📍 scroll to a section when arriving from the footer (state.scrollTo)
   useEffect(() => {
@@ -124,8 +127,14 @@ export default function LandingPage() {
 
       <main className="flex-1 w-full">
         <HeroSection />
-        {showTrialCta && trialInfo.enabled && (
-          <FreeTrialCTASection onStartTrial={handleStartTrial} days={trialInfo.durationDays} />
+        {/* 🎁 members with an active plan: Refer & Earn takes the Free Trial
+            section's place (client, 31 Dec); everyone else keeps the trial CTA */}
+        {canRefer ? (
+          <ReferAndEarnSection />
+        ) : (
+          !referLoading && showTrialCta && trialInfo.enabled && (
+            <FreeTrialCTASection onStartTrial={handleStartTrial} days={trialInfo.durationDays} />
+          )
         )}
         <ConditionsSection />
         <OurStructureSection />
@@ -136,7 +145,8 @@ export default function LandingPage() {
         <ProgramsSection />
         <FAQSection />
         <CallbackSection />
-        <ReferAndEarnSection />
+        {/* non-members still see it here; "Learn More" tells them a plan is needed */}
+        {!canRefer && <ReferAndEarnSection />}
       </main>
 
       <FreeTrialModal open={trialModalOpen} onClose={() => setTrialModalOpen(false)} />

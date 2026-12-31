@@ -3,10 +3,11 @@
  * Matches Figma: dark icons, structured contact info, working navigation links
  */
 
-import React from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import useLegalContent from "../../../hooks/useLegalContent";
 import useYogaBookingWindow from "../../../hooks/useYogaBookingWindow";
+import useCanRefer from "../../../hooks/useCanRefer";
+import { notifyReferNeedsPlan } from "../../../utils/referAccess";
 import { LegalNotices } from "../legal/LegalText";
 
 // ============================================
@@ -73,6 +74,7 @@ const SOCIAL_ICONS = [
 const FooterLink = ({ link }) => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { loading: referLoading, canRefer } = useCanRefer();
 
   // const handleSectionClick = (e) => {
   //   e.preventDefault();
@@ -129,6 +131,24 @@ const FooterLink = ({ link }) => {
       <a
         href={`#${link.to}`}
         onClick={handleSectionClick}
+        className={className}
+      >
+        {link.label}
+      </a>
+    );
+  }
+
+  // 🔒 Refer & Earn: members with an active Yoga T20 plan only — everyone
+  // else gets the "purchase a plan" message instead of the page
+  if (link.to === "/refer-and-earn" && !canRefer) {
+    return (
+      <a
+        href={link.to}
+        onClick={(e) => {
+          e.preventDefault();
+          if (referLoading) navigate(link.to); // the page's guard decides
+          else notifyReferNeedsPlan();
+        }}
         className={className}
       >
         {link.label}

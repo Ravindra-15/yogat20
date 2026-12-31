@@ -6,8 +6,9 @@ export default function FreeTrialCTASection({ onStartTrial, days = 14 }) {
   return (
     <section className="py-10 sm:py-12 bg-white">
       <div className="max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-gradient-to-br from-orange-500 to-orange-600 rounded-3xl px-6 sm:px-10 py-9 sm:py-11 text-center shadow-[0_12px_30px_rgba(249,115,22,0.25)]">
-          <div className="inline-flex items-center gap-1.5 bg-white/15 text-white text-xs font-semibold px-3 py-1 rounded-full mb-4">
+        {/* 🎨 same flat theme orange as the other landing cards (bg-orange-400) */}
+        <div className="bg-orange-400 rounded-3xl px-6 sm:px-10 py-9 sm:py-11 text-center">
+          <div className="inline-flex items-center gap-1.5 bg-white/20 text-white text-xs font-semibold px-3 py-1 rounded-full mb-4">
             <Sparkles size={13} />
             Limited Time
           </div>
@@ -31,7 +32,7 @@ export default function FreeTrialCTASection({ onStartTrial, days = 14 }) {
           <button
             type="button"
             onClick={onStartTrial}
-            className="inline-flex items-center justify-center px-7 py-3 rounded-full text-sm font-semibold text-orange-600 bg-white hover:bg-gray-50 transition-colors shadow-lg"
+            className="inline-flex items-center justify-center px-7 py-3 rounded-full text-sm font-semibold text-orange-500 bg-white hover:bg-gray-50 transition-colors shadow-sm"
           >
             Start Your Free Trial
           </button>
