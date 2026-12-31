@@ -10,8 +10,11 @@ const FreeConsultBanner = ({ compact = false }) => {
   const { data } = useYogaBookingWindow();
   if (!data?.hasPlan) return null;
   const fc = data.freeConsults || {};
-  const next = fc.next;
   const opensLater = data.opensAt && new Date(data.opensAt) > new Date();
+  // ⏩ before consultations open only ONE can be booked ahead (server rule) —
+  // once it's booked, say when the rest open instead of offering the next card
+  const advanceUsed = opensLater && (fc.cards || []).some((c) => c.status === "booked");
+  const next = advanceUsed ? null : fc.next;
 
   return (
     <div className={`rounded-2xl border border-orange-200 bg-orange-50/70 ${compact ? "p-3.5" : "p-4 sm:p-5"} flex flex-col sm:flex-row sm:items-center gap-3`}>
@@ -29,6 +32,13 @@ const FreeConsultBanner = ({ compact = false }) => {
               <p className="text-xs sm:text-sm text-gray-600 mt-0.5">
                 Free for an appointment between <strong>{fmtDay(next.validFrom)}</strong> and{" "}
                 <strong>{fmtDay(next.validUntil)}</strong>. {fc.remaining > 1 ? `${fc.remaining} free consultations left.` : "This is your last free consultation."}
+              </p>
+            </>
+          ) : advanceUsed ? (
+            <>
+              <p className="text-sm sm:text-base font-bold text-gray-900">Your first consultation is booked</p>
+              <p className="text-xs sm:text-sm text-gray-600 mt-0.5">
+                You can book only one consultation in advance. You can book more from <strong>{fmtDay(data.opensAt)}</strong>.
               </p>
             </>
           ) : (

@@ -22,6 +22,22 @@ export const cardState = (card, now = new Date()) => {
 };
 
 /**
+ * ⏩ The one consultation that can be booked IN ADVANCE from the dashboard
+ * (client, 29 Dec: "first one only", dates inside the allowed window).
+ * Only when nothing is ready to book now and nothing is booked yet: then the
+ * lowest-numbered not-yet-open card. Otherwise null. Matches the server rule
+ * (one advance booking at a time; if it's cancelled the next one can be booked).
+ */
+export const advanceBookableCard = (cards = [], now = new Date()) => {
+  const list = Array.isArray(cards) ? cards : [];
+  const states = list.map((c) => cardState(c, now));
+  if (states.includes("ready") || states.includes("booked")) return null;
+  const locked = list.filter((c, i) => states[i] === "locked");
+  if (!locked.length) return null;
+  return [...locked].sort((a, b) => (a.cardIndex || 0) - (b.cardIndex || 0))[0];
+};
+
+/**
  * @returns {{
  *   total:number, ready:number, locked:number, booked:number,
  *   completed:number, cancelled:number, expired:number,

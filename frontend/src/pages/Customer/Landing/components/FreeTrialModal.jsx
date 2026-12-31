@@ -13,6 +13,7 @@ import toast from "react-hot-toast";
 
 import { fetchTrialStatus, requestFreeTrial } from "../../../../services/customerFreeTrialService";
 import { useProfileGate } from "../../../../hooks/useProfileGate";
+import { trialUrgency, trialTone, trialDaysText } from "../../../../utils/trialUrgency";
 
 const benefitsFor = (days) => [
   `Daily YogaT20 trial videos for ${days} day${days === 1 ? "" : "s"}`,
@@ -97,8 +98,15 @@ export default function FreeTrialModal({ open, onClose }) {
           <div className="text-center py-4">
             <CheckCircle2 size={36} className="text-emerald-500 mx-auto mb-3" />
             <p className="text-sm text-gray-700 font-medium">
-              You're already on your free trial — {status.daysRemaining} day
-              {status.daysRemaining === 1 ? "" : "s"} left
+              You're already on your free trial
+              {typeof status.daysRemaining === "number" && (
+                <>
+                  {" — "}
+                  <span className={trialUrgency(status.daysRemaining) === "normal" ? "" : `font-bold ${trialTone(status.daysRemaining).strong}`}>
+                    {trialDaysText(status.daysRemaining)}
+                  </span>
+                </>
+              )}
             </p>
             <button
               type="button"

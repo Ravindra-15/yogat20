@@ -38,7 +38,8 @@ import { fetchMyProfile } from "../../../services/customerProfileService";
 import { fetchMySubscription } from "../../../services/customerBillingService";
 import { fetchMyFreeConsultCards } from "../../../services/customerFreeConsultService";
 import { getViewerTimezone, getZonedDateStr } from "../../../utils/time";
-import { summarizeConsultCards, cardState } from "../../../utils/freeConsultSummary";
+import { summarizeConsultCards, cardState, advanceBookableCard } from "../../../utils/freeConsultSummary";
+import { trialUrgency, trialTone, trialDaysText } from "../../../utils/trialUrgency";
 
 const programTitles = {
   yogat20: "Yoga T20",
@@ -637,6 +638,8 @@ export default function ProgramDashboard() {
 
   // 🩺 free consultations status line under the greeting — one message per case
   const consultSummary = summarizeConsultCards(consultCards);
+  // ⏩ the single consultation that can be booked ahead (first one only), or null
+  const advanceCard = advanceBookableCard(consultCards);
   const goConsults = () => consultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   const goPlans = () => navigate(`/programs/${id}/tenure`, { state: { canGoBack: true } });
   const consultChip = (() => {
@@ -658,6 +661,14 @@ export default function ProgramDashboard() {
       return { text: `Free consultation booked: ${formatAppointmentDate(s.nextBooked.scheduledAt)}`, action: "View", onClick: goConsults };
     }
     if (s.locked > 0 && s.nextUnlock) {
+      // ⏩ nothing ready or booked → the next one can be booked ahead, for a date from nextUnlock
+      if (advanceCard) {
+        return {
+          text: `Book your ${usedAny ? "next" : "1st"} free consultation in advance, for a date from ${formatShortDate(s.nextUnlock)}`,
+          action: "Book now",
+          onClick: () => navigate("/book-doctor"),
+        };
+      }
       return {
         text: `Your ${usedAny ? "next" : "1st"} free consultation unlocks on ${formatShortDate(s.nextUnlock)}`,
         action: "View",
@@ -787,24 +798,26 @@ export default function ProgramDashboard() {
           {/* 🆓 FREE TRIAL COUNTDOWN                             */}
           {/* ══════════════════════════════════════════════════ */}
           {typeof trialDaysLeft === "number" && (
-            <div className="bg-orange-50 border border-orange-100 rounded-2xl px-5 py-3 flex items-center justify-between gap-3 flex-wrap">
+            // 🎨 colour changes once 7 days are left, red in the last 3 (utils/trialUrgency)
+            <div
+              role={trialUrgency(trialDaysLeft) === "normal" ? undefined : "status"}
+              className={`border rounded-2xl px-5 py-3 flex items-center justify-between gap-3 flex-wrap transition-colors ${trialTone(trialDaysLeft).box}`}
+            >
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-full bg-orange-500 flex items-center justify-center flex-shrink-0">
+                <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${trialTone(trialDaysLeft).iconBg}`}>
                   <Clock size={15} className="text-white" />
                 </div>
-                <p className="text-sm text-orange-800">
+                <p className={`text-sm ${trialTone(trialDaysLeft).text}`}>
                   <span className="font-bold">Free Trial</span> —{" "}
-                  {trialDaysLeft <= 0
-                    ? "ends today"
-                    : trialDaysLeft === 1
-                    ? "1 day left"
-                    : `${trialDaysLeft} days left`}
+                  <span className={trialUrgency(trialDaysLeft) === "normal" ? "" : `font-bold ${trialTone(trialDaysLeft).strong}`}>
+                    {trialDaysText(trialDaysLeft)}
+                  </span>
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => navigate(`/programs/${id}/tenure`, { state: { canGoBack: true } })}
-                className="text-xs font-semibold text-orange-600 hover:underline flex-shrink-0"
+                className={`text-xs font-semibold hover:underline flex-shrink-0 ${trialTone(trialDaysLeft).link}`}
               >
                 Upgrade Now
               </button>
@@ -1165,6 +1178,37 @@ export default function ProgramDashboard() {
                           }
 
                           // 🔒 NOT YET active (future window) — available but validFrom in future
+                          // ⏩ BOOK IN ADVANCE — the first not-yet-open card, only while nothing is ready or booked.
+                          // Book Doctor's calendar starts at the allowed date, and the server checks it again.
+                          if (live === "locked" && advanceCard && String(advanceCard._id) === String(card._id)) {
+                            return (
+                              <button
+                                key={card._id}
+                                type="button"
+                                onClick={() => navigate("/book-doctor")}
+                                aria-label={`Book Free Consultation ${card.cardIndex} in advance, for a date from ${formatShortDate(card.validFrom)}`}
+                                className={`${cardBase} text-left border-orange-200 bg-orange-50/40 hover:bg-orange-50`}
+                              >
+                                <div className="flex items-center gap-3">
+                                  <div className="w-10 h-10 rounded-xl bg-orange-100 flex items-center justify-center shrink-0">
+                                    <Calendar size={16} className="text-orange-600" />
+                                  </div>
+                                  <div className="min-w-0 flex-1">
+                                    <p className="text-sm font-bold text-gray-800">
+                                      Free Consultation {card.cardIndex}
+                                    </p>
+                                    <p className="text-xs text-orange-600 font-medium mt-0.5">
+                                      Book in advance →
+                                    </p>
+                                  </div>
+                                </div>
+                                <p className="text-[10px] text-gray-400 mt-2">
+                                  For a date from {formatShortDate(card.validFrom)} to {formatShortDate(card.validUntil)}
+                                </p>
+                              </button>
+                            );
+                          }
+
                           if (live === "locked") {
                             return (
                               <div
