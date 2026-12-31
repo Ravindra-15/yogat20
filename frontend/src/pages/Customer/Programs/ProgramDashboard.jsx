@@ -40,6 +40,9 @@ import { fetchMyFreeConsultCards } from "../../../services/customerFreeConsultSe
 import { getViewerTimezone, getZonedDateStr } from "../../../utils/time";
 import { summarizeConsultCards, cardState, advanceBookableCard } from "../../../utils/freeConsultSummary";
 import { trialUrgency, trialTone, trialDaysText } from "../../../utils/trialUrgency";
+import useCanRefer from "../../../hooks/useCanRefer";
+import { fetchMyReferral } from "../../../services/customerReferralService";
+import ReferPromoModal from "../../../components/customer/ReferPromoModal";
 
 const programTitles = {
   yogat20: "Yoga T20",
@@ -397,6 +400,24 @@ export default function ProgramDashboard() {
   const [consultCards, setConsultCards] = useState([]); // [{_id,cardIndex,status,validFrom,validUntil,appointment,isBookableNow}]
   const [bookableCount, setBookableCount] = useState(0);
   const [showAllCards, setShowAllCards] = useState(false);
+
+  // 🎁 Refer & Earn progress for the dashboard cards — members only (the server
+  // refuses anyone without an active plan with 403, so nothing to show then)
+  const { canRefer } = useCanRefer();
+  const [referProgress, setReferProgress] = useState(null);
+  useEffect(() => {
+    if (!canRefer) {
+      setReferProgress(null);
+      return undefined;
+    }
+    let alive = true;
+    fetchMyReferral()
+      .then((d) => alive && setReferProgress(d?.stats || null))
+      .catch(() => alive && setReferProgress(null));
+    return () => {
+      alive = false;
+    };
+  }, [canRefer]);
 
   // 🎂 birthday wish popup (user closes manually — no auto-close)
   const [birthdayPopupOpen, setBirthdayPopupOpen] = useState(false);
@@ -1331,7 +1352,7 @@ export default function ProgramDashboard() {
           {/* ══════════════════════════════════════════════════ */}
           {/* 🎁 REFER & EARN — same section as the landing page */}
           {/* ══════════════════════════════════════════════════ */}
-          <ReferAndEarnSection embedded />
+          <ReferAndEarnSection embedded progress={referProgress} />
           </div>
       </main>
 
@@ -1347,6 +1368,9 @@ export default function ProgramDashboard() {
           }}
         />
       )}
+
+      {/* 🎁 weekly "refer your friends" popup — members only, closes in 7 s */}
+      <ReferPromoModal />
 
       <CustomerFooter />
     </div>

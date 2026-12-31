@@ -27,6 +27,7 @@ import ResetOtp from "./pages/Customer/ForgotPassword/ResetOtp";
 import ResetPassword from "./pages/Customer/ForgotPassword/ResetPassword";
 import ProtectedRoute from "./components/common/ProtectedRoute";
 import PlanHolderRoute, { NoTrialRoute } from "./components/common/PlanHolderRoute";
+import ReferralRoute from "./components/common/ReferralRoute";
 import BookDoctor from "./pages/Customer/BookDoctor/BookDoctor";
 
 import DoctorDetail from "./pages/Customer/BookDoctor/DoctorDetail";
@@ -119,9 +120,10 @@ function App() {
         <Route
           path="/refer-and-earn"
           element={
-            <ProtectedRoute>
+            // 🔒 active Yoga T20 plan only — others get "purchase a plan" + home
+            <ReferralRoute>
               <ReferAndEarnPage />
-            </ProtectedRoute>
+            </ReferralRoute>
           }
         />
         <Route
