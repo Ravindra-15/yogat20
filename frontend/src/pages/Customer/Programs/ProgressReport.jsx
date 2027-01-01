@@ -2,71 +2,56 @@
  * ============================================
  * CUSTOMER MODULE — Progress Report Page
  * ============================================
- * Shows the user's habit history across the full plan they purchased, not
- * just one month:
- *  - top cards: average per active habit for whichever period is open
- *    (defaults to the CURRENT period, not an all-time average)
- *  - period accordion: current period pinned to the top, then previous
- *    ones going backward; only 3 shown at first, "Show more" reveals the
- *    rest back to period 1
- *  - month-priced plans (yogat20) get "Month" periods, week-priced plans
- *    (diabmukt/mommyfit/slimfitter) get "Week" periods grouped 4-to-a-month
- *  - inside each period: a swipeable day-by-day bar chart (DayBarChart) —
- *    7 days per page, Overall + one tab per tracker, tap a day for details
+ * The user's habit history across the whole plan, on ONE screen (client, 1 Jan):
+ *  - Weekly / Monthly switch
+ *  - a period bar:  ‹ Previous · Week 6 (Current) · 13 – 19 Dec · Next ›
+ *    steps through every week or month of the plan with a smooth slide;
+ *    phones can also swipe; dots (or "Week 6 of 12") show the position;
+ *    "Back to current" jumps home
+ *  - top cards: averages for the period on screen
+ *  - Weekly → 7-day bar chart (tap a day for details);
+ *    Monthly → the whole month in one chart + a day-by-day table
+ *  - switching Weekly ↔ Monthly keeps you in the same part of the plan
+ *  - month-priced plans (yogat20) step through 30-day months and the plan's
+ *    7-day weeks; week-priced plans use the API's own weeks
  *
  * ✅ COPY-PASTE SAFE: programId comes from the URL.
  * Route: /programs/:id/progress-report
  * ============================================
  */
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, ChevronDown, ArrowRight } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import toast from "react-hot-toast";
 
 import CustomerNavbar from "../../../components/customer/layout/CustomerNavbar";
 import CustomerFooter from "../../../components/customer/layout/CustomerFooter";
 import { getProgressReport } from "../../../services/habitProgressService";
-import ProgressPeriodView from "./components/ProgressPeriodView";
+import DayBarChart from "./components/DayBarChart";
+import MonthOverview from "./components/MonthOverview";
 import useTrialLockRedirect from "../../../hooks/useTrialLockRedirect";
+import { buildPeriods, currentIndex, indexForDate, anchorDate, clampIndex } from "../../../utils/progressPeriods";
 
 // 🎨 Program theme colour for the chart (tabs, selected day, today)
 const CHART_ACCENT = "#F97316";
+const MAX_DOTS = 12; // more periods than this → "Week 6 of 20" instead of dots
+const SWIPE_PX = 60;
 
-const INITIAL_VISIBLE_COUNT = 3;
-
-// 📊 A row of "Avg {tracker}" cards — reused for the top summary and for
-// each period's own metrics section.
-const HabitStatsGrid = ({ stats, size = "md" }) => (
+// 📊 A row of "Avg {tracker}" cards — the summary for the period on screen
+const HabitStatsGrid = ({ stats }) => (
   <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
     {stats.map((h) => (
       <div
         key={h.habitId}
-        className={
-          size === "md"
-            ? "bg-white rounded-2xl border border-[#E7EAF3] shadow-[0_1px_3px_rgba(16,24,40,0.04)] px-4 py-4 text-center"
-            : "bg-[#F6F8FC] border border-[#E7EAF3] rounded-xl px-3 py-3 text-center"
-        }
+        className="bg-white rounded-2xl border border-[#E7EAF3] shadow-[0_1px_3px_rgba(16,24,40,0.04)] px-4 py-4 text-center"
       >
-        <p
-          className={
-            size === "md"
-              ? "text-xs text-[#9CA3AF] font-medium mb-1.5"
-              : "text-[11px] text-[#9CA3AF] font-medium mb-1"
-          }
-        >
-          Avg {h.trackerName}
+        <p className="text-xs text-[#9CA3AF] font-medium mb-1.5">Avg {h.trackerName}</p>
+        <p className="text-xl sm:text-2xl font-bold" style={{ color: h.colorHex || "#1F2937" }}>
+          {h.avgValue} <span className="text-sm font-semibold text-[#6B7280]">{h.unit}</span>
         </p>
-        <p
-          className={size === "md" ? "text-xl sm:text-2xl font-bold" : "text-base sm:text-lg font-bold"}
-          style={{ color: h.colorHex || "#1F2937" }}
-        >
-          {h.avgValue}{" "}
-          <span className={size === "md" ? "text-sm font-semibold text-[#6B7280]" : "text-xs font-semibold text-[#6B7280]"}>
-            {h.unit}
-          </span>
-        </p>
-        <p className={size === "md" ? "text-[11px] text-[#9CA3AF] mt-1" : "text-[10px] text-[#9CA3AF] mt-0.5"}>
+        <p className="text-[11px] text-[#9CA3AF] mt-1">
           {h.daysLogged} {h.daysLogged === 1 ? "day" : "days"} logged
         </p>
       </div>
@@ -74,244 +59,253 @@ const HabitStatsGrid = ({ stats, size = "md" }) => (
   </div>
 );
 
-// 📊 Day bar chart + "Period Metrics" section — shared by a month period
-// and a week period, they're the same shape.
-// Weekly = 7-day pages; Monthly = the whole month in one chart + table
-const PeriodBody = ({ days, monthDays, habitStats, chart }) => (
-  <div className="px-4 sm:px-5 pb-5">
-    <ProgressPeriodView days={days} monthDays={monthDays} {...chart} />
+// 🔁 slide: the new period comes in from the side you're heading to
+const slide = {
+  enter: (dir) => ({ x: dir === 0 ? 0 : dir > 0 ? 48 : -48, opacity: 0 }),
+  center: { x: 0, opacity: 1 },
+  exit: (dir) => ({ x: dir === 0 ? 0 : dir > 0 ? -48 : 48, opacity: 0 }),
+};
 
-    <div className="flex items-center gap-1.5 mb-3">
-      <p className="text-xs font-bold text-[#374151]">Period Metrics</p>
-      <ArrowRight size={13} className="text-[#9CA3AF]" />
-    </div>
-
-    <HabitStatsGrid stats={habitStats} size="sm" />
-  </div>
-);
-
-// 📊 The report itself (cards + schedule). Used by the full page below and
-// inline on the program dashboard ("View Past Logs"). refreshKey reloads it.
+// 📊 The report itself (cards + navigator + chart). Used by the full page below
+// and inline on the program dashboard ("View Past Logs"). refreshKey reloads it.
 export function ProgressReportBody({ id, refreshKey = 0 }) {
-
   const [habits, setHabits] = useState([]);
-  const [months, setMonths] = useState([]);
-  const [periodType, setPeriodType] = useState("month"); // "month" | "week"
-  const [loading, setLoading] = useState(true);
-  const [openPeriod, setOpenPeriod] = useState(null); // open monthNumber (top-level)
-  const [openWeek, setOpenWeek] = useState(null); // open weekNumber, week-type only
-  const [showAll, setShowAll] = useState(false);
-  const [chartTab, setChartTab] = useState("overall"); // shared by every period's chart
-  const [chartView, setChartView] = useState("month"); // "week" | "month" — shared too
+  const [groups, setGroups] = useState([]);
+  const [periodType, setPeriodType] = useState("month"); // plan pricing: "month" | "week"
+  // loading = the latest request (program + refreshKey) hasn't finished yet
+  const requestKey = `${id}:${refreshKey}`;
+  const [loadedKey, setLoadedKey] = useState(null);
+  const loading = loadedKey !== requestKey;
+  const [view, setView] = useState("month"); // what's on screen: "week" | "month"
+  const [monthIdx, setMonthIdx] = useState(0);
+  const [weekIdx, setWeekIdx] = useState(0);
+  const [dir, setDir] = useState(0); // -1 previous, +1 next, 0 no slide
+  const [chartTab, setChartTab] = useState("overall"); // kept while moving between periods
+  const reduceMotion = useReducedMotion();
+  const touch = useRef(null);
 
-  // 📥 Load the progress report
-  const loadReport = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await getProgressReport(id);
-      setHabits(data.habits || []);
-      setMonths(data.months || []);
-      setPeriodType(data.periodType || "month");
-      setShowAll(false);
+  const { months, weeks } = useMemo(() => buildPeriods(groups, periodType, habits), [groups, periodType, habits]);
 
-      // Default open = current period (top of the list)
-      const list = data.months || [];
-      const current = list.find((m) => m.isCurrent) || list[list.length - 1];
-      setOpenPeriod(current ? current.monthNumber : null);
-      if ((data.periodType || "month") === "week" && current) {
-        const currentWeek =
-          current.weeks?.find((w) => w.isCurrent) || current.weeks?.[current.weeks.length - 1];
-        setOpenWeek(currentWeek ? currentWeek.weekNumber : null);
-      } else {
-        setOpenWeek(null);
-      }
-    } catch (err) {
-      toast.error(
-        err?.response?.data?.message || "Failed to load progress report"
-      );
-      setHabits([]);
-      setMonths([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
-
+  // 📥 Load the progress report — opens on the current month and current week.
+  // A reply that arrives after the user moved on (new program / refresh) is ignored.
   useEffect(() => {
-    loadReport();
-  }, [loadReport, refreshKey]);
+    let alive = true;
+    const key = requestKey;
+    getProgressReport(id)
+      .then((data) => {
+        if (!alive) return;
+        const hs = data.habits || [];
+        const gs = data.months || [];
+        const pt = data.periodType || "month";
+        const built = buildPeriods(gs, pt, hs);
+        setHabits(hs);
+        setGroups(gs);
+        setPeriodType(pt);
+        setMonthIdx(currentIndex(built.months));
+        setWeekIdx(currentIndex(built.weeks));
+        setDir(0);
+      })
+      .catch((err) => {
+        if (!alive) return;
+        toast.error(err?.response?.data?.message || "Failed to load progress report");
+        setHabits([]);
+        setGroups([]);
+      })
+      .finally(() => alive && setLoadedKey(key));
+    return () => {
+      alive = false;
+    };
+  }, [id, requestKey]);
 
-  // 📊 Same chart settings for every month / week box
-  const chart = { habits, tab: chartTab, onTab: setChartTab, accent: CHART_ACCENT, view: chartView, onView: setChartView };
+  const list = view === "week" ? weeks : months;
+  const idx = clampIndex(view === "week" ? weekIdx : monthIdx, list.length);
+  const period = list[idx] || null;
+  const homeIdx = currentIndex(list);
+  const canPrev = idx > 0;
+  const canNext = idx < list.length - 1;
 
-  // 🔀 Expand / collapse the top-level accordion item
-  const togglePeriod = (monthNumber, group) => {
-    setOpenPeriod((prev) => (prev === monthNumber ? null : monthNumber));
-    if (periodType === "week" && group) {
-      const currentWeek =
-        group.weeks.find((w) => w.isCurrent) || group.weeks[group.weeks.length - 1];
-      setOpenWeek(currentWeek ? currentWeek.weekNumber : null);
+  // ‹ › — one step at a time, sliding in the direction of travel
+  const goTo = (next) => {
+    const target = clampIndex(next, list.length);
+    if (target === idx) return;
+    setDir(target > idx ? 1 : -1);
+    (view === "week" ? setWeekIdx : setMonthIdx)(target);
+  };
+
+  // Weekly ↔ Monthly: stay in the same part of the plan
+  const switchView = (to) => {
+    if (to === view) return;
+    const date = anchorDate(period);
+    const other = to === "week" ? weeks : months;
+    const found = indexForDate(other, date);
+    const target = found >= 0 ? found : currentIndex(other);
+    (to === "week" ? setWeekIdx : setMonthIdx)(target);
+    setDir(0);
+    setView(to);
+  };
+
+  // 👆 phone swipe on the chart (ignored inside the scrollable table)
+  const onTouchStart = (e) => {
+    if (e.target.closest?.("[data-no-swipe]")) return (touch.current = null);
+    const t = e.touches[0];
+    touch.current = { x: t.clientX, y: t.clientY };
+  };
+  const onTouchEnd = (e) => {
+    const s = touch.current;
+    touch.current = null;
+    if (!s) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - s.x;
+    const dy = t.clientY - s.y;
+    if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    goTo(dx < 0 ? idx + 1 : idx - 1); // swipe left → next, right → previous
+  };
+
+  // ⌨️ ← / → keys while the period bar is focused
+  const onNavKey = (e) => {
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      goTo(idx - 1);
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      goTo(idx + 1);
     }
   };
 
-  const toggleWeek = (weekNumber) => {
-    setOpenWeek((prev) => (prev === weekNumber ? null : weekNumber));
-  };
+  const unit = view === "week" ? "week" : "month";
+  const topStats = period?.habitStats?.length ? period.habitStats : [];
+  const navBtn =
+    "inline-flex items-center justify-center gap-1 h-10 min-w-10 px-2.5 sm:px-3.5 rounded-xl border border-[#F3D9C7] bg-white text-sm font-semibold text-[#374151] transition-colors hover:border-orange-300 hover:text-orange-600 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:border-[#F3D9C7] disabled:hover:text-[#374151] focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400";
 
-  // 🆕 Newest (current) first — the whole point of "current on top, older
-  // ones fall below as they're consumed".
-  const orderedMonths = useMemo(() => [...months].reverse(), [months]);
-  const visibleMonths = showAll ? orderedMonths : orderedMonths.slice(0, INITIAL_VISIBLE_COUNT);
-  const hiddenCount = orderedMonths.length - visibleMonths.length;
-
-  // 📊 Top cards mirror whichever period is currently open — defaults to
-  // the current period on load, falls back to the all-time average only if
-  // nothing is open at all.
-  const topStats = useMemo(() => {
-    if (openPeriod == null) return habits;
-    const group = months.find((m) => m.monthNumber === openPeriod);
-    if (!group) return habits;
-    if (periodType === "month") return group.habitStats || habits;
-    const week = group.weeks?.find((w) => w.weekNumber === openWeek);
-    return week?.habitStats || habits;
-  }, [openPeriod, openWeek, months, periodType, habits]);
+  if (loading) {
+    return (
+      <div className="bg-white rounded-[24px] border border-[#E7EAF3] py-16 text-center">
+        <p className="text-sm text-[#9CA3AF]">Loading your report...</p>
+      </div>
+    );
+  }
 
   return (
     <>
-          {loading ? (
-            <div className="bg-white rounded-[24px] border border-[#E7EAF3] py-16 text-center">
-              <p className="text-sm text-[#9CA3AF]">Loading your report...</p>
+      {/* 📊 TOP CARDS — averages for the period on screen */}
+      {topStats.length > 0 && (
+        <div className="mb-6" aria-live="polite">
+          <HabitStatsGrid stats={topStats} />
+        </div>
+      )}
+
+      <div className="bg-[#FFF4ED] rounded-[24px] p-4 sm:p-6">
+        {/* header: title + Weekly / Monthly */}
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <h2 className="text-base sm:text-lg font-bold text-[#1F2937]">Your Progress</h2>
+          {months.length > 0 && (
+            <div className="flex items-center gap-1 p-1 bg-white/70 rounded-xl" role="tablist" aria-label="Show progress by">
+              {[
+                { key: "week", label: "Weekly" },
+                { key: "month", label: "Monthly" },
+              ].map((v) => (
+                <button
+                  key={v.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={view === v.key}
+                  onClick={() => switchView(v.key)}
+                  className={`px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors ${
+                    view === v.key ? "bg-orange-500 text-white shadow-sm" : "text-[#6B7280] hover:text-[#1F2937]"
+                  }`}
+                >
+                  {v.label}
+                </button>
+              ))}
             </div>
-          ) : (
-            <>
-              {/* ============================================ */}
-              {/* 📊 TOP CARDS — averages for the open period    */}
-              {/* ============================================ */}
-              {topStats.length > 0 && (
-                <div className="mb-6">
-                  <HabitStatsGrid stats={topStats} size="md" />
+          )}
+        </div>
+
+        {months.length === 0 || !period ? (
+          <div className="bg-white rounded-2xl py-12 text-center">
+            <p className="text-sm text-[#6B7280]">No progress data yet.</p>
+            <p className="text-xs text-[#9CA3AF] mt-1">Start logging from the My Health page.</p>
+          </div>
+        ) : (
+          <div className="bg-white rounded-2xl overflow-hidden">
+            {/* 🧭 PERIOD BAR — ‹ Previous · Week 6 (Current) · dates · Next › */}
+            <div className="px-3 sm:px-5 pt-4 pb-3 border-b border-[#F3F4F6]" onKeyDown={onNavKey}>
+              <div className="flex items-center justify-between gap-2">
+                <button type="button" className={navBtn} onClick={() => goTo(idx - 1)} disabled={!canPrev} aria-label={`Previous ${unit}`} title={`Previous ${unit}`}>
+                  <ChevronLeft size={18} />
+                  <span className="hidden sm:inline">Previous</span>
+                </button>
+
+                <div className="min-w-0 text-center" aria-live="polite" aria-atomic="true">
+                  <p className="text-sm sm:text-base font-bold text-[#1F2937] flex items-center justify-center gap-2">
+                    {period.label}
+                    {period.isCurrent && (
+                      <span className="text-[10px] font-bold uppercase tracking-wide text-white bg-orange-500 px-2 py-0.5 rounded-full">Current</span>
+                    )}
+                  </p>
+                  <p className="text-[11px] sm:text-xs text-[#6B7280] mt-0.5">{period.range}</p>
                 </div>
-              )}
 
-              {/* ============================================ */}
-              {/* 🗓️ SCHEDULE — accordion, current period on top */}
-              {/* ============================================ */}
-              <div className="bg-[#FFF4ED] rounded-[24px] p-4 sm:p-6">
-                <h2 className="text-base sm:text-lg font-bold text-[#1F2937] mb-4">
-                  Your {periodType === "week" ? "Weekly" : "Monthly"} Schedule
-                </h2>
+                <button type="button" className={navBtn} onClick={() => goTo(idx + 1)} disabled={!canNext} aria-label={`Next ${unit}`} title={`Next ${unit}`}>
+                  <span className="hidden sm:inline">Next</span>
+                  <ChevronRight size={18} />
+                </button>
+              </div>
 
-                {months.length === 0 ? (
-                  <div className="bg-white rounded-2xl py-12 text-center">
-                    <p className="text-sm text-[#6B7280]">
-                      No progress data yet.
-                    </p>
-                    <p className="text-xs text-[#9CA3AF] mt-1">
-                      Start logging from the My Health page.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {visibleMonths.map((group) => {
-                      const isOpen = openPeriod === group.monthNumber;
-                      const label = `Month ${group.monthNumber}`;
-
-                      return (
-                        <div
-                          key={group.monthNumber}
-                          className="bg-white rounded-2xl overflow-hidden"
-                        >
-                          <button
-                            onClick={() => togglePeriod(group.monthNumber, group)}
-                            className="w-full flex items-center justify-between px-5 py-3.5 text-sm font-semibold text-[#1F2937]"
-                          >
-                            <span className="flex items-center gap-2">
-                              {label}
-                              {group.isCurrent && (
-                                <span className="text-[10px] font-bold uppercase tracking-wide text-white bg-[#5B4FF7] px-2 py-0.5 rounded-full">
-                                  Current
-                                </span>
-                              )}
-                            </span>
-                            <ChevronDown
-                              size={18}
-                              className={`text-[#9CA3AF] transition-transform ${
-                                isOpen ? "rotate-180" : ""
-                              }`}
-                            />
-                          </button>
-
-                          {isOpen && periodType === "month" && (
-                            <PeriodBody days={group.days} monthDays={group.days} habitStats={group.habitStats} chart={chart} />
-                          )}
-
-                          {isOpen && periodType === "week" && (
-                            <div className="px-5 pb-5 space-y-2.5">
-                              {group.weeks.map((week) => {
-                                const isWeekOpen = openWeek === week.weekNumber;
-                                return (
-                                  <div
-                                    key={week.weekNumber}
-                                    className="bg-[#F6F8FC] rounded-xl overflow-hidden border border-[#E7EAF3]"
-                                  >
-                                    <button
-                                      onClick={() => toggleWeek(week.weekNumber)}
-                                      className="w-full flex items-center justify-between px-4 py-3 text-sm font-semibold text-[#1F2937]"
-                                    >
-                                      <span className="flex items-center gap-2">
-                                        Week {week.weekNumber}
-                                        {week.isCurrent && (
-                                          <span className="text-[10px] font-bold uppercase tracking-wide text-white bg-[#5B4FF7] px-2 py-0.5 rounded-full">
-                                            Current
-                                          </span>
-                                        )}
-                                      </span>
-                                      <ChevronDown
-                                        size={16}
-                                        className={`text-[#9CA3AF] transition-transform ${
-                                          isWeekOpen ? "rotate-180" : ""
-                                        }`}
-                                      />
-                                    </button>
-                                    {isWeekOpen && (
-                                      <div className="bg-white">
-                                        <PeriodBody
-                                          days={week.days}
-                                          monthDays={group.weeks.flatMap((w) => w.days || [])}
-                                          habitStats={week.habitStats}
-                                          chart={chart}
-                                        />
-                                      </div>
-                                    )}
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-
-                    {hiddenCount > 0 && (
+              {/* position: dots (tap to jump) or "Week 6 of 20"; back to current */}
+              <div className="flex items-center justify-center gap-3 mt-3 min-h-[20px]">
+                {list.length > 1 && list.length <= MAX_DOTS ? (
+                  <div className="flex items-center gap-1.5" aria-label={`${period.label} of ${list.length}`}>
+                    {list.map((p, i) => (
                       <button
-                        onClick={() => setShowAll(true)}
-                        className="w-full text-center text-sm font-semibold text-[#5B4FF7] hover:underline py-2.5 transition-colors"
-                      >
-                        Show {hiddenCount} more month{hiddenCount === 1 ? "" : "s"}
-                      </button>
-                    )}
-                    {showAll && orderedMonths.length > INITIAL_VISIBLE_COUNT && (
-                      <button
-                        onClick={() => setShowAll(false)}
-                        className="w-full text-center text-sm font-semibold text-[#9CA3AF] hover:text-[#6B7280] py-2 transition-colors"
-                      >
-                        Show less
-                      </button>
-                    )}
+                        key={p.key}
+                        type="button"
+                        onClick={() => goTo(i)}
+                        aria-label={`Go to ${p.label}`}
+                        aria-current={i === idx ? "true" : undefined}
+                        className="h-2 rounded-full transition-all duration-300"
+                        style={{ width: i === idx ? 18 : 8, backgroundColor: i === idx ? CHART_ACCENT : p.isCurrent ? "#FDBA74" : "#E5E7EB" }}
+                      />
+                    ))}
                   </div>
+                ) : list.length > MAX_DOTS ? (
+                  <span className="text-[11px] font-medium text-[#9CA3AF]">
+                    {period.label} of {list.length}
+                  </span>
+                ) : null}
+                {idx !== homeIdx && (
+                  <button type="button" onClick={() => goTo(homeIdx)} className="inline-flex items-center gap-1 text-[11px] font-semibold text-orange-600 hover:underline">
+                    <RotateCcw size={11} />
+                    Back to current
+                  </button>
                 )}
               </div>
-            </>
-          )}
+            </div>
+
+            {/* 📈 the period's chart — slides in; phones can swipe */}
+            <div className="relative overflow-hidden" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+              <AnimatePresence mode="wait" initial={false} custom={dir}>
+                <motion.div
+                  key={`${view}-${period.key}`}
+                  custom={dir}
+                  variants={slide}
+                  initial={reduceMotion ? false : "enter"}
+                  animate="center"
+                  exit={reduceMotion ? undefined : "exit"}
+                  transition={{ duration: 0.22, ease: "easeOut" }}
+                  className="px-4 sm:px-5 pt-4"
+                >
+                  {view === "week" ? (
+                    <DayBarChart days={period.days} habits={habits} tab={chartTab} onTab={setChartTab} accent={CHART_ACCENT} />
+                  ) : (
+                    <MonthOverview days={period.days} habits={habits} tab={chartTab} onTab={setChartTab} accent={CHART_ACCENT} />
+                  )}
+                </motion.div>
+              </AnimatePresence>
+            </div>
+          </div>
+        )}
+      </div>
     </>
   );
 }
@@ -327,7 +321,6 @@ export default function ProgressReport() {
 
       <main className="flex-1">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-
           {/* 🔙 Header */}
           <div className="flex items-center gap-3 mb-1">
             <button
@@ -337,13 +330,9 @@ export default function ProgressReport() {
             >
               <ArrowLeft size={20} />
             </button>
-            <h1 className="text-2xl sm:text-3xl font-bold text-[#1F2937]">
-              Your Progress Report
-            </h1>
+            <h1 className="text-2xl sm:text-3xl font-bold text-[#1F2937]">Your Progress Report</h1>
           </div>
-          <p className="text-[#9CA3AF] text-sm mb-6 sm:ml-9">
-            Track your consistency over time.
-          </p>
+          <p className="text-[#9CA3AF] text-sm mb-6 sm:ml-9">Track your consistency over time.</p>
 
           <ProgressReportBody id={id} />
         </div>

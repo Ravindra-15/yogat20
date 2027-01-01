@@ -206,7 +206,8 @@ export default function MonthOverview({ days = [], habits = [], tab = "overall",
 
       {/* 📋 Day-by-day table */}
       <div className="mt-4 rounded-xl border border-[#E7EAF3] overflow-hidden">
-        <div className="overflow-x-auto">
+        {/* data-no-swipe: scrolling this table sideways must not change the month */}
+        <div className="overflow-x-auto" data-no-swipe>
           <table className="min-w-full text-xs">
             <thead className="bg-[#F9FAFB] text-[#6B7280]">
               <tr>
