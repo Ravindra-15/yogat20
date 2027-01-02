@@ -89,3 +89,23 @@ export const getProgressReport = async (programId) => {
   });
   return response.data.data;
 };
+
+/**
+ * ⏰ 8 PM reminder: is today's (after 8 PM) or yesterday's log missing?
+ * @returns Promise<{ required, date?, evening?, habits? }>
+ */
+export const getPendingLog = async (programId) => {
+  const response = await customerApi.get("/customer/habit-progress/pending", {
+    params: { programId },
+  });
+  return response.data.data;
+};
+
+/**
+ * 💾 Save every tracker for one day (the server only accepts today or yesterday).
+ * @param {{ programId, date: "YYYY-MM-DD", values: Array<{ habitId, value }> }}
+ */
+export const saveDayProgress = async ({ programId, date, values }) => {
+  const response = await customerApi.post("/customer/habit-progress/day", { programId, date, values });
+  return response.data;
+};

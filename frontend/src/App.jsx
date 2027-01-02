@@ -89,6 +89,7 @@ import Notifications from "./pages/Doctor/Notifications/Notifications";
 import Settings from "./pages/Doctor/Settings/Settings";
 import WhatsAppFloat from "./components/common/WhatsAppFloat";
 import BuyPlanNudge from "./components/customer/BuyPlanNudge";
+import DailyLogGate from "./components/customer/DailyLogGate";
 
 function App() {
   return (
@@ -371,6 +372,8 @@ function App() {
       <WhatsAppFloat />
       {/* 🛒 signed in but no plan → "buy a plan" popup, at most every 2 hours */}
       <BuyPlanNudge />
+      {/* ⏰ members: from 8 PM, log today; until then, yesterday (can't be skipped) */}
+      <DailyLogGate />
       </div>
    </Router>
     </GoogleOAuthProvider>
