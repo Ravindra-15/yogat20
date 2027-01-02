@@ -1,7 +1,10 @@
 // Yoga T20 - "What makes Yoga T20 Different?" Section
 
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getSubscriptionRedirect } from "../../../../utils/subscriptionGuard";
+import { getProgramPlans } from "../../../../services/programPlanService";
+import { consultCardCopy, maxConsultsFromPlans, FALLBACK_MAX_CONSULTS } from "../../../../utils/consultFeature";
 import whatIsYogaT20Img from "../../../../assets/what-is-yogat20.png";
 import dailyTrackingImg from "../../../../assets/daily-tracking-phone.png";
 import doctorConsultImg from "../../../../assets/doctor-consult.png";
@@ -14,18 +17,32 @@ export default function ConditionsSection() {
   // (Book Doctor itself is guarded by PlanHolderRoute). Everyone else — logged
   // out, logged in without a plan, or on a free trial — is shown how to unlock it.
   const { token } = useAuth() || {};
-  const { loading: planLoading, hasPlan, onTrial } = useYogaBookingWindow();
-  const consultCopy = hasPlan
-    ? { text: "Book 1-On-1 Calls With Experts.", cta: "Get Consult Now", onClick: () => navigate("/book-doctor") }
-    : {
-        text: onTrial
-          ? "You're on a free trial. Buy a plan to unlock free 1-on-1 calls with our experts."
-          : token
-            ? "Free 1-on-1 calls with our experts come with every Yoga T20 plan."
-            : "Get free 1-on-1 calls with our experts when you join a Yoga T20 plan.",
-        cta: "View Plans",
-        onClick: () => handleStartJourney(),
-      };
+  const { loading: planLoading, hasPlan, onTrial, data: bookingData } = useYogaBookingWindow();
+
+  // 🩺 worded as a plan feature (client, 29 Dec): "Up to 4 free consultations with
+  // your plan" — the number comes from the plans on sale (1 per 3 months)
+  const [maxConsults, setMaxConsults] = useState(FALLBACK_MAX_CONSULTS);
+  useEffect(() => {
+    let alive = true;
+    getProgramPlans("yogat20")
+      .then((plans) => alive && setMaxConsults(maxConsultsFromPlans(plans)))
+      .catch(() => {}); // keep the fallback
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const copy = consultCardCopy({
+    hasPlan,
+    onTrial,
+    loggedIn: !!token,
+    maxConsults,
+    myTotal: Number(bookingData?.freeConsults?.total) || 0,
+    myRemaining: Number(bookingData?.freeConsults?.remaining) || 0,
+  });
+  const consultCopy = {
+    ...copy,
+    onClick: () => (copy.action === "book" ? navigate("/book-doctor") : handleStartJourney()),
+  };
 
   const handleStartJourney = () => {
     const intendedPath = "/programs/yogat20/tenure";
@@ -140,6 +157,10 @@ export default function ConditionsSection() {
           {/* Doctor Consultation */}
           <div className="bg-orange-400 rounded-3xl overflow-hidden relative min-h-[260px] sm:min-h-[300px] lg:min-h-[340px]">
             <div className="px-5 sm:px-7 lg:px-8 py-6 sm:py-7 lg:py-8 flex flex-col justify-center text-white relative z-10 max-w-[60%] sm:max-w-[55%] h-full">
+              {/* 🏷️ it's part of the plan — say so */}
+              <span className={`self-start inline-flex items-center gap-1 bg-white/20 text-white text-[10px] sm:text-xs font-semibold px-2.5 py-1 rounded-full mb-2 sm:mb-3 ${planLoading ? "invisible" : ""}`}>
+                ✓ {consultCopy.badge}
+              </span>
               <h3 className="text-2xl sm:text-3xl lg:text-4xl font-bold mb-2 sm:mb-3 leading-tight">
                 Doctor
                 <br className="sm:hidden" /> Consultation
